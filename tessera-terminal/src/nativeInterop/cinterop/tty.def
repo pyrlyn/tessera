@@ -1,0 +1,352 @@
+# Small POSIX terminal helpers for tessera-terminal. Every function takes and returns only ints or byte
+# pointers, so no platform struct (termios, sigaction, pollfd) leaks into Kotlin and the bindings commonize
+# trivially across macOS and Linux.
+package = tessera.terminal.tty
+noStringConversion = tessera_tty_read tessera_tty_write_all tessera_tty_set_reset_sequence
+---
+#include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <signal.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <sys/select.h>
+#include <termios.h>
+#include <time.h>
+#include <unistd.h>
+
+/* Signal bits returned by tessera_tty_take_signals(). */
+#define TESSERA_SIG_WINCH 1
+#define TESSERA_SIG_TERM 2
+#define TESSERA_SIG_HUP 4
+#define TESSERA_SIG_INT 8
+#define TESSERA_SIG_CONT 16
+#define TESSERA_SIG_TSTP 32
+
+/* A second termination signal this long after an unhandled first one restores the terminal and kills. */
+#define TESSERA_EMERGENCY_MS 1000
+
+static struct termios tessera_saved_termios;
+static int tessera_have_saved = 0;
+static volatile sig_atomic_t tessera_flag_winch = 0;
+static volatile sig_atomic_t tessera_flag_term = 0;
+static volatile sig_atomic_t tessera_flag_hup = 0;
+static volatile sig_atomic_t tessera_flag_int = 0;
+static volatile sig_atomic_t tessera_flag_cont = 0;
+static volatile sig_atomic_t tessera_flag_tstp = 0;
+static int tessera_wake_pipe[2] = { -1, -1 };
+static int tessera_signals_installed = 0;
+#define TESSERA_SIGNAL_COUNT 6
+static struct sigaction tessera_old_actions[TESSERA_SIGNAL_COUNT];
+static const int tessera_signal_numbers[TESSERA_SIGNAL_COUNT] = { SIGWINCH, SIGTERM, SIGHUP, SIGINT, SIGCONT, SIGTSTP };
+
+/* 1 while raw mode is on: the exit hook and the emergency path only touch the terminal then. */
+static volatile sig_atomic_t tessera_raw_active = 0;
+/* What to write to stdout to undo the screen modes when the process ends without Terminal.stop(). */
+static char tessera_reset_seq[512];
+static volatile sig_atomic_t tessera_reset_len = 0;
+static int tessera_atexit_registered = 0;
+/* When the first unhandled termination signal arrived (monotonic ms), 0 when none is pending. */
+static volatile long long tessera_term_pending_since = 0;
+
+static int tessera_tcsetattr(const struct termios *t) {
+    while (tcsetattr(0, TCSANOW, t) != 0) {
+        if (errno != EINTR) return -1;
+    }
+    return 0;
+}
+
+/* Saves the current settings (when save != 0 or nothing is saved yet) and switches stdin to raw mode. */
+static int tessera_tty_enter_raw(int save) {
+    if (save || !tessera_have_saved) {
+        if (tcgetattr(0, &tessera_saved_termios) != 0) return -1;
+        tessera_have_saved = 1;
+    }
+    struct termios raw = tessera_saved_termios;
+    raw.c_iflag &= ~(IGNBRK | BRKINT | PARMRK | ISTRIP | INLCR | IGNCR | ICRNL | IXON);
+    raw.c_oflag &= ~OPOST;
+    raw.c_lflag &= ~(ECHO | ECHONL | ICANON | ISIG | IEXTEN);
+    raw.c_cflag &= ~(CSIZE | PARENB);
+    raw.c_cflag |= CS8;
+    raw.c_cc[VMIN] = 1;
+    raw.c_cc[VTIME] = 0;
+    if (tessera_tcsetattr(&raw) != 0) return -1;
+    tessera_raw_active = 1;
+    return 0;
+}
+
+/* Restores the settings saved by tessera_tty_enter_raw. */
+static int tessera_tty_restore(void) {
+    tessera_raw_active = 0;
+    if (!tessera_have_saved) return 0;
+    /* Drop input still queued (mouse reports sent before tracking was turned off) so the shell doesn't read it. */
+    (void)tcflush(0, TCIFLUSH);
+    return tessera_tcsetattr(&tessera_saved_termios);
+}
+
+/* Writes the reset sequence and restores the saved settings; async-signal-safe. */
+static void tessera_emergency_restore(int cancel) {
+    if (!tessera_raw_active) return;
+    tessera_raw_active = 0;
+    /* CAN aborts an escape sequence the interrupted program may have been in the middle of writing. */
+    if (cancel) (void)!write(1, "\x18", 1);
+    int len = tessera_reset_len, off = 0;
+    while (off < len) {
+        ssize_t n = write(1, tessera_reset_seq + off, (size_t)(len - off));
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) break;
+        off += (int)n;
+    }
+    if (tessera_have_saved) {
+        (void)tcflush(0, TCIFLUSH);
+        tcsetattr(0, TCSANOW, &tessera_saved_termios);
+    }
+}
+
+static void tessera_atexit_restore(void) {
+    tessera_emergency_restore(0);
+}
+
+/*
+ * Sets what is written to stdout when the process exits (exit(), exitProcess) or is killed by a repeated
+ * termination signal while the terminal is still in raw mode, and registers the exit hook once.
+ */
+static void tessera_tty_set_reset_sequence(char *seq, int len) {
+    if (len < 0) len = 0;
+    if (len > (int)sizeof(tessera_reset_seq)) len = (int)sizeof(tessera_reset_seq);
+    tessera_reset_len = 0;
+    memcpy(tessera_reset_seq, seq, (size_t)len);
+    tessera_reset_len = len;
+    if (!tessera_atexit_registered) {
+        tessera_atexit_registered = 1;
+        atexit(tessera_atexit_restore);
+    }
+}
+
+static long long tessera_now_ms(void) {
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return 1;
+    return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000 + 1;
+}
+
+/*
+ * SIGTERM/SIGHUP/SIGINT only set a flag that poll() turns into terminationRequested. When the app does not
+ * poll any more (busy or hung) and another termination signal comes a second later, the terminal is restored
+ * here and the process dies by that signal, so it can always be stopped without leaving the terminal broken.
+ */
+static void tessera_termination_signal(int sig) {
+    long long now = tessera_now_ms();
+    long long since = tessera_term_pending_since;
+    if (since == 0) {
+        tessera_term_pending_since = now;
+        return;
+    }
+    if (now - since < TESSERA_EMERGENCY_MS) return;
+    tessera_emergency_restore(1);
+    struct sigaction dfl;
+    memset(&dfl, 0, sizeof(dfl));
+    dfl.sa_handler = SIG_DFL;
+    sigemptyset(&dfl.sa_mask);
+    sigaction(sig, &dfl, 0);
+    sigset_t set;
+    sigemptyset(&set);
+    sigaddset(&set, sig);
+    sigprocmask(SIG_UNBLOCK, &set, 0);
+    raise(sig);
+}
+
+static int tessera_tty_is_terminal(void) {
+    return isatty(0) && isatty(1);
+}
+
+/* The window size packed as (cols << 16) | rows; 80x24 when it cannot be determined. */
+static int tessera_tty_size(void) {
+    struct winsize ws;
+    memset(&ws, 0, sizeof(ws));
+    if ((ioctl(1, TIOCGWINSZ, &ws) != 0 || ws.ws_col == 0 || ws.ws_row == 0) &&
+        (ioctl(0, TIOCGWINSZ, &ws) != 0 || ws.ws_col == 0 || ws.ws_row == 0)) {
+        return (80 << 16) | 24;
+    }
+    return ((int)ws.ws_col << 16) | (int)ws.ws_row;
+}
+
+static void tessera_signal_handler(int sig) {
+    int saved_errno = errno;
+    switch (sig) {
+        case SIGWINCH: tessera_flag_winch = 1; break;
+        case SIGTERM: tessera_termination_signal(sig); tessera_flag_term = 1; break;
+        case SIGHUP: tessera_termination_signal(sig); tessera_flag_hup = 1; break;
+        case SIGINT: tessera_termination_signal(sig); tessera_flag_int = 1; break;
+        case SIGCONT: tessera_flag_cont = 1; break;
+        case SIGTSTP: tessera_flag_tstp = 1; break;
+        default: break;
+    }
+    if (tessera_wake_pipe[1] >= 0) {
+        char c = 0;
+        (void)!write(tessera_wake_pipe[1], &c, 1);
+    }
+    errno = saved_errno;
+}
+
+static void tessera_set_flags(int fd) {
+    int fl = fcntl(fd, F_GETFL);
+    if (fl >= 0) fcntl(fd, F_SETFL, fl | O_NONBLOCK);
+    int fdfl = fcntl(fd, F_GETFD);
+    if (fdfl >= 0) fcntl(fd, F_SETFD, fdfl | FD_CLOEXEC);
+}
+
+/* Installs flag-only handlers for SIGWINCH/SIGTERM/SIGHUP/SIGINT/SIGCONT/SIGTSTP plus a self-pipe that wakes poll. */
+static int tessera_tty_install_signals(void) {
+    if (tessera_signals_installed) return 0;
+    if (tessera_wake_pipe[0] < 0) {
+        if (pipe(tessera_wake_pipe) != 0) {
+            tessera_wake_pipe[0] = tessera_wake_pipe[1] = -1;
+        } else {
+            tessera_set_flags(tessera_wake_pipe[0]);
+            tessera_set_flags(tessera_wake_pipe[1]);
+        }
+    }
+    struct sigaction sa;
+    memset(&sa, 0, sizeof(sa));
+    sa.sa_handler = tessera_signal_handler;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = SA_RESTART;
+    for (int i = 0; i < TESSERA_SIGNAL_COUNT; i++) {
+        if (sigaction(tessera_signal_numbers[i], &sa, &tessera_old_actions[i]) != 0) {
+            while (--i >= 0) sigaction(tessera_signal_numbers[i], &tessera_old_actions[i], 0);
+            return -1;
+        }
+    }
+    tessera_signals_installed = 1;
+    return 0;
+}
+
+/* Puts back the handlers that were active before tessera_tty_install_signals. */
+static void tessera_tty_restore_signals(void) {
+    if (!tessera_signals_installed) return;
+    for (int i = 0; i < TESSERA_SIGNAL_COUNT; i++) sigaction(tessera_signal_numbers[i], &tessera_old_actions[i], 0);
+    tessera_signals_installed = 0;
+}
+
+/* Returns the signals received since the last call as a bitmask (TESSERA_SIG_*) and clears them. */
+static int tessera_tty_take_signals(void) {
+    int mask = 0;
+    if (tessera_flag_winch) { tessera_flag_winch = 0; mask |= TESSERA_SIG_WINCH; }
+    if (tessera_flag_term) { tessera_flag_term = 0; mask |= TESSERA_SIG_TERM; }
+    if (tessera_flag_hup) { tessera_flag_hup = 0; mask |= TESSERA_SIG_HUP; }
+    if (tessera_flag_int) { tessera_flag_int = 0; mask |= TESSERA_SIG_INT; }
+    if (tessera_flag_cont) { tessera_flag_cont = 0; mask |= TESSERA_SIG_CONT; }
+    if (tessera_flag_tstp) { tessera_flag_tstp = 0; mask |= TESSERA_SIG_TSTP; }
+    /* The app has seen the termination request: a later signal starts a new grace period. */
+    if (mask & (TESSERA_SIG_TERM | TESSERA_SIG_HUP | TESSERA_SIG_INT)) tessera_term_pending_since = 0;
+    return mask;
+}
+
+static void tessera_drain_wake_pipe(void) {
+    char buf[64];
+    if (tessera_wake_pipe[0] < 0) return;
+    while (read(tessera_wake_pipe[0], buf, sizeof(buf)) > 0) {}
+}
+
+/* select() fallback for systems where poll() does not support the terminal device. */
+static int tessera_select(int timeout_ms) {
+    fd_set set;
+    FD_ZERO(&set);
+    FD_SET(0, &set);
+    int maxfd = 0;
+    if (tessera_wake_pipe[0] >= 0 && tessera_wake_pipe[0] < FD_SETSIZE) {
+        FD_SET(tessera_wake_pipe[0], &set);
+        maxfd = tessera_wake_pipe[0];
+    }
+    struct timeval tv;
+    struct timeval *ptv = 0;
+    if (timeout_ms >= 0) {
+        tv.tv_sec = timeout_ms / 1000;
+        tv.tv_usec = (timeout_ms % 1000) * 1000;
+        ptv = &tv;
+    }
+    int r = select(maxfd + 1, &set, 0, 0, ptv);
+    if (r < 0) return errno == EINTR ? -1 : -2;
+    if (r == 0) return 0;
+    if (maxfd > 0 && FD_ISSET(maxfd, &set)) {
+        tessera_drain_wake_pipe();
+        return -1;
+    }
+    return 1;
+}
+
+/*
+ * Waits until stdin is readable. Returns 1 when readable (or hung up), 0 on timeout, -1 when a signal
+ * arrived (EINTR or the self-pipe), -2 on any other error. A negative timeout waits indefinitely.
+ */
+static int tessera_tty_poll(int timeout_ms) {
+    struct pollfd fds[2];
+    int n = 1;
+    fds[0].fd = 0;
+    fds[0].events = POLLIN;
+    fds[0].revents = 0;
+    if (tessera_wake_pipe[0] >= 0) {
+        fds[1].fd = tessera_wake_pipe[0];
+        fds[1].events = POLLIN;
+        fds[1].revents = 0;
+        n = 2;
+    }
+    int r = poll(fds, n, timeout_ms < 0 ? -1 : timeout_ms);
+    if (r < 0) return errno == EINTR ? -1 : -2;
+    if (r == 0) return 0;
+    if (n == 2 && fds[1].revents != 0) {
+        tessera_drain_wake_pipe();
+        return -1;
+    }
+    if (fds[0].revents & POLLNVAL) return tessera_select(timeout_ms);
+    return 1;
+}
+
+/* Reads up to len bytes from stdin. Returns the count, 0 at end of input, -1 when interrupted, -2 on error. */
+static int tessera_tty_read(char *buf, int len) {
+    ssize_t n = read(0, buf, (size_t)len);
+    if (n < 0) return (errno == EINTR || errno == EAGAIN) ? -1 : -2;
+    return (int)n;
+}
+
+/* Writes all len bytes to stdout, retrying on EINTR and partial writes. Returns 0 on success, -1 on error. */
+static int tessera_tty_write_all(char *buf, int len) {
+    int off = 0;
+    while (off < len) {
+        ssize_t n = write(1, buf + off, (size_t)(len - off));
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            if (errno == EAGAIN) {
+                struct pollfd p;
+                p.fd = 1;
+                p.events = POLLOUT;
+                p.revents = 0;
+                poll(&p, 1, 100);
+                continue;
+            }
+            return -1;
+        }
+        if (n == 0) return -1; /* no progress is possible: treat like an error instead of spinning */
+        off += (int)n;
+    }
+    return 0;
+}
+
+/* Restores the terminal, stops the process like Ctrl+Z and re-enters raw mode once it is continued. */
+static int tessera_tty_suspend(void) {
+    tessera_tty_restore();
+    struct sigaction dfl, old;
+    memset(&dfl, 0, sizeof(dfl));
+    dfl.sa_handler = SIG_DFL;
+    sigemptyset(&dfl.sa_mask);
+    sigaction(SIGTSTP, &dfl, &old);
+    sigset_t set, oldset;
+    sigemptyset(&set);
+    sigaddset(&set, SIGTSTP);
+    sigprocmask(SIG_UNBLOCK, &set, &oldset);
+    raise(SIGTSTP);
+    sigprocmask(SIG_SETMASK, &oldset, 0);
+    sigaction(SIGTSTP, &old, 0);
+    return tessera_tty_enter_raw(0);
+}

@@ -1,0 +1,12 @@
+
+
+            ╭─ Hello, Tessera ─────────────────╮
+            │       You clicked 0 times        │
+            │                                  │
+            │      +1    [ Reset ]   Quit      │
+            │                                  │
+            │ Tab moves focus · Enter presses  │
+            │            · q quits             │
+            ╰──────────────────────────────────╯
+
+

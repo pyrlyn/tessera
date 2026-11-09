@@ -1,0 +1,42 @@
+ ◆ dev   1 orbit-api  2 prod-eu-1 ●  3 staging-db ●  4 worker-logs  +                                                       F3 search   M-t new tab   │ 14:30
+╭─ Sessions ─────────── 4 ─╮ ~/projects/orbit-api · zsh                                                  3 blocks ╭─ Monitor ────────── System  Ports  Logs ─╮
+│ ▸ orbit-api          zsh │                                                                                      │ CPU                        42% · 8 cores │
+│   prod-eu-1        ● ssh │ ╭─ ✓ git status -sb ──────────────────────────────────────────── 0.08s · 14:28:51 ─╮ │                      ▁                   │
+│   staging-db      ● psql │ │ ## feat/billing-v2...origin/feat/billing-v2 [ahead 2]                            │ │      ▃ ▄         ▁ ▄ █ ▅                 │
+│   worker-logs       tail │ │  M src/billing/invoice.ts                                                        │ │  ▃ ▆ █ █ █ ▅ ▂ ▆ █ █ █ █ ▇ ▅ ▄ ▆ ▆ ▆ ▅ ▅ │
+╰──────────────────────────╯ │  M src/billing/stripe.ts                                                         │ │  █ █ █ █ █ █ █ █ █ █ █ █ █ █ █ █ █ █ █ █ │
+╭─ Workflows ───────── F5 ─╮ │ ?? src/billing/__tests__/pdf-export.test.ts                                      │ │ 60s                                  now │
+│ ▸ deploy:staging    ✓ 2h │ ╰──────────────────────────────────────────────────────────────────────────────────╯ │                                          │
+│   db:migrate        ✓ 1d │                                                                                      │ c0  ━━━━━━━──── 64%  c1  ━━───────── 17% │
+│   seed:test         ✗ 3d │ ╭─ ✓ pnpm test --filter @orbit/api ──────────────── 128 passed · 4.21s · 14:29:37 ─╮ │ c2  ━━━━─────── 32%  c3  ━━━━━━━━━━━ 99% │
+│   rotate:keys      never │ │ ✓ billing/invoice.test.ts       (24 tests)  312ms                                │ │ c4  ━──────────  9%  c5  ━────────── 13% │
+╰──────────────────────────╯ │ ✓ billing/pdf-export.test.ts    (9 tests)   488ms                                │ │ c6  ━━━━━━━──── 63%  c7  ━━━━─────── 38% │
+╭─ History ─────────── ^R ─╮ │ ✓ webhooks/stripe.test.ts       (31 tests)  441ms                                │ │                                          │
+│ ▸ pnpm dev           now │ │   … 9 more files                                                                 │ │ MEMORY                      11.8 / 32 GB │
+│   pnpm test           1m │ │  Test Files  12 passed (12)    Tests  128 passed (128)                           │ │ ━━━━━━━━━━━━━━━━━━━━━━━━──────────────── │
+│   git status -sb      2m │ ╰──────────────────────────────────────────────────────────────────────────────────╯ │ ● used 11.8G  ● cache 5.5G  ● swap 1.9G  │
+│   docker compose up…  8m │                                                                                      │                                          │
+│   psql $DATABASE_URL 15m │ ╭─ ● pnpm dev  running ──────────────────────────────────────────────────── 00:47 ─╮ │ PROCESSES                    sort: cpu ▾ │
+╰──────────────────────────╯ │ VITE v6.0.3  ready in 312 ms                                                     │ │   PID     NAME              CPU ▾    MEM │
+╭─ Ports ──────────────────╮ │ →  Local:   http://localhost:5173/                                               │ │ ──────────────────────────────────────── │
+│ 5173  vite             ● │ │ [api] GET  /v1/customers/cus_3Lq9      200  14ms                               │ │ │ ▸ 48211   node · vite       17.7%   412M │
+│ 5432  postgres         ● │ │ [api] PUT  /v1/invoices/inv_43         200  31ms                               │ │ │   1187    postgres          12.5%   1.2G │
+│ 6379  redis            ● │ │ [api] POST /v1/payments/intents        201 128ms                               │ │ │   902     dockerd            3.7%   620M │
+│ 8080  api · docker     ● │ │ [api] GET  /healthz                    200   1ms                               ┃ │ │   48230   esbuild            1.9%    96M │
+│ 9229  inspector        ○ │ ╰─ ^C stop   F7 explain 404 ───────────────────────────────────────────────────────╯ │   1204    redis-server       0.8%    84M │
+╰──────────────────────────╯                                                                                      │   47790   zsh                0.1%     6M │
+╭─ Jobs ───────────────────╮                                                                                      │   3321    ssh                0.1%     9M │
+│ %1 pnpm dev      ● 00:47 │                                                                                      │   1       launchd            0.0%    22M │
+│ %2 docker logs   ● 12:15 │                                                                                      │ NETWORK                              en0 │
+│ %3 tsc --watch    ○ idle │                                                                                      │ ↓ 1.3 MB/s  ▅▇▆█▇▅▄▅▆▇▆▅▄▆▇█▆▅▆▇▅▆▇█▇█▆▄ │
+╰──────────────────────────╯                                                                                      │ ↑ 326 KB/s  ▄▄▅▄▇▅▄▄▅▇▅▄▄▅▄▇█▅▄▅▅▇▅▆▅▄▄▅ │
+╭─ ◆ Agent ─────────── F7 ─╮   ╭─ complete ───────────────────────────────────────────────────── 1/3 ─╮           │                                          │
+│ ● ready                  │   │ ◆ git commit -m "feat(billing): add invoice PDF export"    ai · diff │           │ DISK                        312 / 512 GB │
+│ Start a line with #      │   │ › git commit --amend --no-edit                               history │           │ ━━━━━━━━━━━━━━━━━━━━━━━━──────────────── │
+│ to ask in plain words.   │   │ › git commit -am "wip"                                       history │           │                                          │
+│                          │   ╰─ ↑↓ select · Tab accept · Esc dismiss · ^R history ──────────────────╯           │ LOAD                    1.94  1.67  1.43 │
+│ # why 404 for cus_8fK2?  │  orbit-api  feat/billing-v2 ↑2 ●3  node 22.11  pnpm 9.14             exit 0 · 4.21s  │ UPTIME                         6d 4h 12m │
+│ # add pdf_url migration  │ ╭──────────────────────────────────────────────────────────────────────────────────╮ │                                          │
+│ # summarize test run     │ │ › git commit -m "feat(billing): add invoice PDF export"        Tab accept  ↵ run │ │                                          │
+╰──────────────────────────╯ ╰──────────────────────────────────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────╯
+ INSERT   ↵ submit · Tab accept · Esc dismiss · F1 help · F10 quit                                                     ● connected   zsh 5.9   utf-8   158x42

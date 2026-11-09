@@ -1,0 +1,36 @@
+ File  Edit  View  Help
+ ~/projects/orbit/src/main/kotlin/orbit                                              Filter › type to filter
+╭─ Folders ────────────╮╭─ orbit ───────────────────────────────── 6 items ─╮╭─ Preview ─────────────── Kotlin source ─╮
+│  ▾ orbit             ││  Name ▴                     Size  Modified        ││ ◆ Routes.kt                             │
+│  ├─▸ docs            ││───────────────────────────────────────────────────││ 1.1 KB · 36 lines · Today 09:30         │
+│  ├─▸ gradle          ││  ▸ config                2 items  Oct 11 10:44    ││ ─────────────────────────────────────── │
+│  ├── logs            ││  ▸ db                    3 items  Yesterday 17:45 ││  1 │ package orbit                    ┃ │
+│  ├── scripts         ││  ▸ model                 2 items  Yesterday 15:20 ││  2 │                                  ┃ │
+│  └─▾ src             ││  ◆ Main.kt                 258 B  Oct 11 10:40    ││  3 │ import io.ktor.http.HttpStatusCo…┃ │
+│    ├─▾ main          ││  ◆ Routes.kt              1.1 KB  Today 09:30     ││  4 │ import io.ktor.server.applicatio…┃ │
+│    │ ├─▾ kotlin      ││  ◆ Server.kt               933 B  Yesterday 18:12 ││  5 │ import io.ktor.server.request.re…┃ │
+│▸   │ │ └─▸ orbit     ││                                                   ││  6 │ import io.ktor.server.response.r…┃ │
+│    │ └─▸ resources   ││                                                   ││  7 │ import io.ktor.server.routing.*  ┃ │
+│    └─▸ test          ││                                                   ││  8 │ import orbit.db.SessionRepository┃ │
+│                      ││                                                   ││  9 │ import orbit.db.UserRepository   ┃ │
+│                      ││                                                   ││ 10 │ import orbit.model.NewUser       ┃ │
+│                      ││                                                   ││ 11 │                                  ┃ │
+│                      ││                                                   ││ 12 │ fun Application.routes(users: Us…┃ │
+│                      ││                                                   ││ 13 │     get("/health") { call.respon…┃ │
+│                      ││                                                   ││ 14 │                                  ┃ │
+│                      ││                                                   ││ 15 │     route("/api/users") {        ┃ │
+│                      ││                                                   ││ 16 │         get { call.respond(users…┃ │
+│                      ││                                                   ││ 17 │         get("/{id}") {           ┃ │
+│                      ││                                                   ││ 18 │             val id = call.parame…┃ │
+│                      ││                                                   ││ 19 │             val user = id?.let {…┃ │
+│                      ││                                                   ││ 20 │             if (user == null) ca…┃ │
+│                      ││                                                   ││ 21 │             else call.respond(us…│ │
+│                      ││                                                   ││ 22 │         }                        │ │
+│                      ││                                                   ││ 23 │         post {                   │ │
+│                      ││                                                   ││ 24 │             val created = users.…│ │
+│                      ││                                                   ││ 25 │             call.respond(HttpSta…│ │
+│                      ││                                                   ││ 26 │         }                        │ │
+│                      ││                                                   ││ 27 │     }                            │ │
+╰──────────────────────╯╰───────────────────────────────────────────────────╯╰─────────────────────────────────────────╯
+ Routes.kt · Kotlin source · 1.1 KB · Today 09:30                                           item 5 of 6 · folder 6.5 KB
+ ↑↓ move · s sort · ↵ open · / filter · F2 rename · Del delete · ? help · q quit

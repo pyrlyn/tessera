@@ -1,0 +1,36 @@
+ ◆ acme deploy  ⠇ Deploying checkout-api to production                              eu-west-1 · v2.13.4 → v2.14.0 · 2:15
+╭─ Plan ───────────────────────────────────────╮ ╭─ Log ──────────────────────────────────────────────────── 24 lines ─╮
+│ ✓ Build image          ━━━━━━━━━━━━━━━  0:34 │ │ INF 0:00 Deploy #1287 of checkout-api v2.14.0 to production         │
+│ ✓ Push to registry     ━━━━━━━━━━━━━━━  0:16 │ │ INF 0:00 Building checkout-api from main @ a3f9c21                  │
+│ ✓ Run migrations       ━━━━━━━━━━━━━━━  0:22 │ │ DBG 0:08 Step 4/11 : COPY build/libs/checkout-api.jar /app/         │
+│ ✓ Roll out 4 replicas  ━━━━━━━━━━━━━━━  0:34 │ │ DBG 0:17 Step 9/11 : RUN ./healthcheck --self-test                  │
+│ ⠇ Canary at 10%        ━━━━━━━━━━━────  0:29 │ │ INF 0:25 Image built: sha256:9c1e04b7 (214 MB)                      │
+│ ○ Health checks        ─────────────── ~0:18 │ │  OK 0:34 Build image finished in 34s                                │
+│ ○ Shift traffic        ─────────────── ~0:14 │ │ INF 0:34 Pushing registry.acme.dev/checkout-api:v2.14.0             │
+│ ○ Notify #deploys      ─────────────── ~0:05 │ │ DBG 0:42 4 layers pushed, 3 already present                         │
+│ ──────────────────────────────────────────── │ │  OK 0:50 Push to registry finished in 16s                           │
+│ Overall ██████████████████████▉░░░░░░░░  73% │ │ INF 0:50 Connecting to orders-db (primary, eu-west-1)               │
+│ Elapsed 2:15 · about 48s left                │ │ INF 0:55 Applying V48__add_wallet_tokens.sql                        │
+╰──────────────────────────────────────────────╯ │ INF 1:01 Applying V49__fix_tax_rounding.sql                         │
+╭─ Live traffic ───────────────────────────────╮ │ DBG 1:06 Schema is at version 49                                    │
+│ Requests  ▁▁▂▃▄▄▃▃▃▄▆▇███▇▇▇▇██▇▆▅▄  1,136/s │ │  OK 1:12 Run migrations finished in 22s                             │
+│ p95       ▅▆▆▆▇▇█▄▃▂▂▂▂▁▂▃▄▄▄▄▄▃▂▁▁   170 ms │ │ INF 1:12 Scaling prod-1/checkout-api to 4 (max surge 25%)           │
+│ v2.14.0   ━━━──────────────────────      10% │ │ DBG 1:18 Pod checkout-api-7d9f4-x2kqp ready on node ip-10-0-12-7    │
+│ Ready     ━━━━━━━━━━━━━━━━━━━━━━━━━      4/4 │ │ DBG 1:25 Pod checkout-api-7d9f4-m7fzt ready on node ip-10-0-13-7    │
+╰──────────────────────────────────────────────╯ │ DBG 1:32 Pod checkout-api-7d9f4-c4hwd ready on node ip-10-0-14-7    │
+╭─ Release ────────────────────────────────────╮ │ DBG 1:39 Pod checkout-api-7d9f4-p9rnb ready on node ip-10-0-15-7    │
+│ checkout-api  PRODUCTION                     │ │  OK 1:46 Roll out 4 replicas finished in 34s                        │
+│ Version  v2.13.4 → v2.14.0                   │ │ INF 1:46 Routing 10% of traffic to v2.14.0                          │
+│ Region   eu-west-1 (Ireland)                 │ │ DBG 1:54 Error rate 0.03% (budget 1.00%)                            │
+│ Replicas 4 x medium (1 vCPU, 2 GiB)          │ │ WRN 2:02 Slow request: POST /cart/checkout took 1.9 s               │
+│ Strategy Canary, 10% first                   │ │ DBG 2:10 p95 latency 184 ms (baseline 179 ms)                       │
+│ Estimate ~3m 03s  ·  $112/mo                 │ │                                                                     │
+│ ── Change notes ──────────────────────────── │ │                                                                     │
+│ Adds Apple Pay to the checkout flow.         │ │                                                                     │
+│ Fixes rounding of tax totals (PAY-1432).     │ │                                                                     │
+│                                              │ │                                                                     │
+│                                              │ │                                                                     │
+│                                              │ │                                                                     │
+│                                              │ │                                                                     │
+╰──────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────────────╯
+↑↓ scroll · Esc cancel deploy · ^Q quit
