@@ -155,6 +155,20 @@ class CollectionsTest {
     // ---- table ------------------------------------------------------------------------------------------
 
     @Test
+    fun tableStringRowOverloadMatchesLineRows() {
+        // The string-row overload used to carry @JvmName("tableOfStrings"). That annotation
+        // broke compileCommonMainKotlinMetadata (needed to publish), so it was removed.
+        // This test keeps both overloads wired so a regression shows up in linuxX64Test.
+        val cols = listOf(Column("Name"), Column("Role"))
+        val stringRows = listOf(listOf("Ada", "Engineer"), listOf("Linus", "Maintainer"))
+        val lineRows = stringRows.map { row -> row.map { Line(it) } }
+        val fromStrings = UiTester(30, 5) { table(TableState(), cols, stringRows) }
+        val fromLines = UiTester(30, 5) { table(TableState(), cols, lineRows) }
+        assertEquals(fromLines.text, fromStrings.text)
+        assertTrue("Ada" in fromStrings.text && "Engineer" in fromStrings.text)
+    }
+
+    @Test
     fun tableHeaderDividerAlignmentAndTruncation() {
         val state = TableState()
         val cols = listOf(Column("Name", ColumnWidth.Fixed(6)), Column("Size", ColumnWidth.Fixed(5), Alignment.End))

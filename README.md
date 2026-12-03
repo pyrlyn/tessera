@@ -126,7 +126,7 @@ kotlin {
 ### Using from Maven Central
 
 Releases go to Maven Central under the group `io.github.pyrlyn`, one artifact per module (`tessera-core`,
-`tessera-terminal`, `tessera-ui`, `tessera-widgets`). The first release is `0.1.0-rc.2`; it is not published yet.
+`tessera-terminal`, `tessera-ui`, `tessera-widgets`). The first release is `0.1.0-rc.3`; it is not published yet.
 Depending on `tessera-widgets` brings in every module:
 
 ```kotlin
@@ -136,7 +136,7 @@ repositories { mavenCentral() }
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.pyrlyn:tessera-widgets:0.1.0-rc.2")
+            implementation("io.github.pyrlyn:tessera-widgets:0.1.0-rc.3")
         }
     }
 }
