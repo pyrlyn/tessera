@@ -8,7 +8,10 @@ package tessera.terminal
  * Understood input: UTF-8 text (invalid bytes become U+FFFD), control keys (`ctrl+a`…`ctrl+z`, Enter, Tab,
  * Backspace, Escape), Alt as an ESC prefix, xterm cursor/editing/function keys with modifiers (CSI and SS3
  * forms), `shift+tab`, SGR mouse reports (and the legacy X10 `ESC [ M b x y` form of terminals without SGR
- * support), bracketed paste and focus reports. Unknown, malformed or overlong sequences are dropped as a whole
+ * support), bracketed paste and focus reports. Keys of the kitty keyboard protocol (`CSI code ; mods u`, and the
+ * event type after a colon in any key sequence) arrive as ordinary [KeyEvent]s with their [KeyEventKind]. Cursor
+ * position reports become [CursorPositionEvent]; other replies to queries (CSI with a private marker, OSC
+ * strings) become [TerminalReplyEvent]. Unknown, malformed or overlong sequences are dropped as a whole
  * without losing the input that follows them.
  *
  * A lone ESC is ambiguous (the Escape key, or the start of a sequence), so it stays pending: when
@@ -123,6 +126,7 @@ public class InputDecoder {
         return when (byte(i + 1)) {
             '['.code -> csi(i, final)
             'O'.code -> ss3(i, final)
+            ']'.code -> osc(i, final)
             ESC -> {
                 // ESC ESC [ … : some terminals send Alt+<key> as ESC + the key's sequence.
                 if (i + 2 < len && (byte(i + 2) == '['.code || byte(i + 2) == 'O'.code)) {
@@ -220,15 +224,25 @@ public class InputDecoder {
         }
         if (j == i + 2 && f == 'M'.code) return x10Mouse(i, final)
         val params = buf.decodeToString(i + 2, paramsEnd)
-        ev = csiEvent(params, paramsEnd < j, f.toChar())
+        // A reply to a query starts with a private marker; it may carry intermediates (`CSI ? 2026 ; 2 $ y`).
+        ev = if (params.isNotEmpty() && params[0] in "=>?") {
+            TerminalReplyEvent(buf.decodeToString(i, j + 1))
+        } else {
+            csiEvent(params, paramsEnd < j, f.toChar())
+        }
         return j + 1 - i
     }
 
     private fun csiEvent(params: String, hasIntermediates: Boolean, f: Char): Event? {
         if (hasIntermediates) return null
         if (params.startsWith("<")) return if (f == 'M' || f == 'm') sgrMouse(params.substring(1), f == 'm') else null
-        if (params.isNotEmpty() && params[0] in "=>?") return null
         val p = parseParams(params) ?: return null
+        val event = csiKey(params, p, f) ?: return null
+        val kind = eventKind(params)
+        return if (event is KeyEvent && kind != KeyEventKind.Press) event.copy(kind = kind) else event
+    }
+
+    private fun csiKey(params: String, p: List<Int>, f: Char): Event? {
         val mods = p.getOrNull(1) ?: 1
         return when (f) {
             'A' -> key(KeyCode.Up, mods)
@@ -240,14 +254,82 @@ public class InputDecoder {
             'P' -> key(KeyCode.F1, mods)
             'Q' -> key(KeyCode.F2, mods)
             // CSI row;col R is a cursor position report; F3 with modifiers is always CSI 1;m R.
-            'R' -> if (p.isEmpty() || (p.size == 2 && p[0] == 1)) key(KeyCode.F3, mods) else null
+            'R' -> when {
+                p.isEmpty() -> key(KeyCode.F3, mods)
+                p.size == 2 && p[0] == 1 && p[1] in 2..MAX_LEGACY_MODIFIERS -> key(KeyCode.F3, mods)
+                p.size == 2 -> CursorPositionEvent(p[1] - 1, p[0] - 1)
+                else -> null
+            }
             'S' -> key(KeyCode.F4, mods)
             'Z' -> KeyEvent.of(KeyCode.Tab, shift = true)
             'I' -> if (params.isEmpty()) FocusEvent(true) else null
             'O' -> if (params.isEmpty()) FocusEvent(false) else null
             '~' -> tildeKey(p.getOrNull(0) ?: return null, mods)
+            'u' -> kittyKey(params)
             else -> null
         }
+    }
+
+    /**
+     * `CSI code[:shifted[:base]] ; mods[:type] ; text u` of the kitty keyboard protocol. Keys tessera has no
+     * code for (F13 and up, media keys, lone modifiers) and keys held with Super or Hyper, which a [KeyEvent]
+     * cannot express, are dropped rather than mistaken for plain keys.
+     */
+    private fun kittyKey(params: String): Event? {
+        val fields = params.split(';')
+        val codes = fields[0].split(':')
+        val code = codes[0].toIntOrNull() ?: return null
+        val modsField = fields.getOrNull(1)?.substringBefore(':').orEmpty().ifEmpty { "1" }
+        val mods = (modsField.toIntOrNull() ?: return null) - 1
+        if (mods < 0 ||mods and (KITTY_SUPER or KITTY_HYPER) != 0) return null
+        val ctrl = mods and KITTY_CTRL != 0
+        val alt = mods and (KITTY_ALT or KITTY_META) != 0
+        val shift = mods and KITTY_SHIFT != 0
+        kittySpecial[code]?.let { return KeyEvent.of(it, ctrl = ctrl, alt = alt, shift = shift) }
+        val keypad = kittyKeypadText[code]
+        val cp = when {
+            keypad != null -> keypad.code
+            code in PRIVATE_USE -> return null
+            code < 0x20 || code in 0xD800..0xDFFF || code > 0x10FFFF -> return null
+            else -> code
+        }
+        val shifted = codes.getOrNull(1)?.toIntOrNull()?.takeIf { it >= 0x20 && it <= 0x10FFFF && it !in 0xD800..0xDFFF }
+        // A printable key carries Shift in its character, as in the legacy encoding.
+        val text = when {
+            shift && shifted != null -> codePointToString(shifted)
+            shift -> codePointToString(cp).uppercase()
+            else -> codePointToString(cp)
+        }
+        return KeyEvent.char(text, ctrl = ctrl, alt = alt)
+    }
+
+    /** `ESC ] … BEL` or `ESC ] … ESC \`: a reply to a query such as OSC 22 or OSC 11. */
+    private fun osc(i: Int, final: Boolean): Int {
+        var j = i + 2
+        while (j < len && j - i <= MAX_OSC) {
+            val b = byte(j)
+            when {
+                b == BEL -> {
+                    ev = TerminalReplyEvent(buf.decodeToString(i, j + 1))
+                    return j + 1 - i
+                }
+                b == ESC && j + 1 >= len -> break
+                b == ESC && byte(j + 1) == '\\'.code -> {
+                    ev = TerminalReplyEvent(buf.decodeToString(i, j + 2))
+                    return j + 2 - i
+                }
+                // A control byte cannot be part of an OSC string: it was Alt+] and the keys after it.
+                b < 0x20 || b == 0x7f -> return altBracket()
+            }
+            j++
+        }
+        if (j - i > MAX_OSC) return altBracket()
+        return if (final) altBracket() else 0
+    }
+
+    private fun altBracket(): Int {
+        ev = KeyEvent.char("]", alt = true)
+        return 2
     }
 
     private fun tildeKey(n: Int, mods: Int): Event? {
@@ -414,7 +496,39 @@ public class InputDecoder {
 
     private companion object {
         const val ESC = 0x1b
+        const val BEL = 0x07
         const val MAX_SEQUENCE = 64
+        const val MAX_OSC = 4096
+        const val MAX_LEGACY_MODIFIERS = 16
+        const val KITTY_SHIFT = 1
+        const val KITTY_ALT = 2
+        const val KITTY_CTRL = 4
+        const val KITTY_SUPER = 8
+        const val KITTY_HYPER = 16
+        const val KITTY_META = 32
+
+        /** Where the kitty protocol puts the functional keys that have no Unicode code point. */
+        val PRIVATE_USE = 57344..63743
+
+        val kittySpecial: Map<Int, KeyCode> = mapOf(
+            9 to KeyCode.Tab, 13 to KeyCode.Enter, 27 to KeyCode.Escape, 127 to KeyCode.Backspace,
+            8 to KeyCode.Backspace, 57414 to KeyCode.Enter, 57417 to KeyCode.Left, 57418 to KeyCode.Right,
+            57419 to KeyCode.Up, 57420 to KeyCode.Down, 57421 to KeyCode.PageUp, 57422 to KeyCode.PageDown,
+            57423 to KeyCode.Home, 57424 to KeyCode.End, 57425 to KeyCode.Insert, 57426 to KeyCode.Delete,
+        )
+
+        /** The keypad keys that type a character. */
+        val kittyKeypadText: Map<Int, Char> = ('0'..'9').mapIndexed { n, c -> 57399 + n to c }.toMap() + mapOf(
+            57409 to '.', 57410 to '/', 57411 to '*', 57412 to '-', 57413 to '+', 57415 to '=', 57416 to ',',
+        )
+
+        /** The event type after the modifiers (`1;5:3`): 1 press, 2 repeat, 3 release. */
+        fun eventKind(params: String): KeyEventKind =
+            when (params.split(';').getOrNull(1)?.substringAfter(':', "")) {
+                "2" -> KeyEventKind.Repeat
+                "3" -> KeyEventKind.Release
+                else -> KeyEventKind.Press
+            }
         const val REPLACEMENT = "�"
         val PASTE_END = byteArrayOf(0x1b, '['.code.toByte(), '2'.code.toByte(), '0'.code.toByte(), '1'.code.toByte(), '~'.code.toByte())
 

@@ -27,7 +27,71 @@ public data class TerminalOptions(
     public val bracketedPaste: Boolean = true,
     /** Report focus changes as [FocusEvent]s. */
     public val focusEvents: Boolean = false,
+    /**
+     * Kitty keyboard protocol flags to push on start (`CSI > flags u`) and pop on stop (`CSI < u`), or 0 to
+     * leave the keyboard alone. Combine the [KittyKeyboard] constants; terminals without the protocol ignore
+     * both sequences. With [KittyKeyboard.DISAMBIGUATE_ESCAPE_CODES] `ctrl+enter`, `shift+enter` and
+     * `alt+enter` arrive as different keys, and Escape arrives without the 30 ms wait.
+     */
+    public val kittyKeyboardFlags: Int = 0,
 )
+
+/**
+ * The flags of the kitty keyboard protocol (https://sw.kovidgoyal.net/kitty/keyboard-protocol/), for
+ * [TerminalOptions.kittyKeyboardFlags].
+ */
+public object KittyKeyboard {
+    /** Keys that are ambiguous in the legacy encoding (Escape, modified Enter, Tab, Backspace) get `CSI u`. */
+    public const val DISAMBIGUATE_ESCAPE_CODES: Int = 1
+
+    /** Repeats and releases are reported too, as [KeyEventKind.Repeat] and [KeyEventKind.Release]. */
+    public const val REPORT_EVENT_TYPES: Int = 2
+
+    /** The shifted key is reported with the key, so `ctrl+shift+2` arrives as `ctrl+@`. */
+    public const val REPORT_ALTERNATE_KEYS: Int = 4
+
+    /** Every key, even plain text and unmodified Enter, arrives as an escape code. */
+    public const val REPORT_ALL_KEYS_AS_ESCAPE_CODES: Int = 8
+
+    /** The text a key produces is sent along; the decoder ignores it. */
+    public const val REPORT_ASSOCIATED_TEXT: Int = 16
+}
+
+/**
+ * The escape sequences that set a terminal up for [TerminalOptions] and undo it. Every [Terminal] writes the
+ * same bytes, so a test against [HeadlessTerminal] sees what a real terminal gets.
+ */
+public object TerminalModes {
+    /** What [Terminal.start] writes after entering raw mode. */
+    public fun enter(options: TerminalOptions): String = buildString {
+        if (options.alternateScreen) append("\u001b[?1049h")
+        append("\u001b[?25l")
+        if (options.bracketedPaste) append("\u001b[?2004h")
+        mouseMode(options.mouse)?.let { append("\u001b[?${it}h\u001b[?1006h") }
+        if (options.focusEvents) append("\u001b[?1004h")
+        if (options.kittyKeyboardFlags != 0) append("\u001b[>${options.kittyKeyboardFlags}u")
+    }
+
+    /**
+     * Undoes [enter] in reverse order. A real terminal also writes it from its exit hook and from a repeated
+     * termination signal, so the keyboard flags are popped even when the app never reaches [Terminal.stop].
+     */
+    public fun leave(options: TerminalOptions): String = buildString {
+        if (options.kittyKeyboardFlags != 0) append("\u001b[<u")
+        if (options.focusEvents) append("\u001b[?1004l")
+        mouseMode(options.mouse)?.let { append("\u001b[?1006l\u001b[?${it}l") }
+        if (options.bracketedPaste) append("\u001b[?2004l")
+        append("\u001b[0m\u001b[?25h")
+        if (options.alternateScreen) append("\u001b[?1049l")
+    }
+
+    private fun mouseMode(mode: MouseMode): Int? = when (mode) {
+        MouseMode.Off -> null
+        MouseMode.Buttons -> 1000
+        MouseMode.Drag -> 1002
+        MouseMode.Motion -> 1003
+    }
+}
 
 /** What the terminal can display. */
 public data class Capabilities(
