@@ -7,6 +7,7 @@ import tessera.core.export.toJson
 import tessera.core.export.toPlainText
 import tessera.core.export.toSvg
 import tessera.terminal.Capabilities
+import tessera.terminal.InlineScreen
 import tessera.terminal.KeyBinding
 import tessera.terminal.KeyEvent
 import tessera.terminal.MouseMode
@@ -26,6 +27,14 @@ public data class AppConfig(
     /** Base theme; adapted to the terminal (no colors with `NO_COLOR`, ASCII without UTF-8). */
     public val theme: Theme = Theme.Default,
     public val alternateScreen: Boolean = true,
+    /**
+     * Run inline instead of on the alternate screen: the UI gets a live region of this many rows at the bottom
+     * of the terminal (see [tessera.terminal.InlineScreen]), and what the shell printed before stays above
+     * it. Null for a full-screen app. [UiContext.screen] is the region's size.
+     */
+    public val inlineRows: Int? = null,
+    /** Kitty keyboard protocol flags to push while the app runs ([tessera.terminal.KittyKeyboard]); 0 for none. */
+    public val kittyKeyboardFlags: Int = 0,
     /** Keys that end the app before the UI sees them. */
     public val quitKeys: List<String> = listOf("ctrl+c"),
     /**
@@ -76,18 +85,27 @@ private class App(val terminal: Terminal, val config: AppConfig, content: Ui.() 
         content,
     )
     private val renderer = tessera.terminal.FrameRenderer(caps.colorDepth, caps.synchronizedOutput)
+    private val inline = config.inlineRows?.let { InlineScreen(terminal, it) }
     private val quitKeys = config.quitKeys.map { KeyBinding.parse(it) }
     private val suspendKey = config.suspendKey?.let { KeyBinding.parse(it) }
 
     fun run() {
-        terminal.start(TerminalOptions(alternateScreen = config.alternateScreen, mouse = config.mouse))
+        terminal.start(
+            TerminalOptions(
+                alternateScreen = config.alternateScreen && inline == null,
+                mouse = config.mouse,
+                kittyKeyboardFlags = config.kittyKeyboardFlags,
+            ),
+        )
         try {
+            inline?.start()
             if (config.title.isNotEmpty()) {
                 terminal.write("\u001b[22;0t\u001b]2;${config.title.filter { it >= ' ' }}\u0007")
             }
             loop()
         } finally {
             if (config.title.isNotEmpty()) terminal.write("\u001b[23;0t")
+            inline?.stop()
             terminal.flush()
             terminal.stop()
         }
@@ -97,28 +115,36 @@ private class App(val terminal: Terminal, val config: AppConfig, content: Ui.() 
         var dirty = true
         while (true) {
             if (dirty) {
-                runtime.update(terminal.size())
+                runtime.update(screenSize())
                 runtime.render()
-                terminal.write(renderer.render(runtime.buffer, runtime.cursor))
+                if (inline != null) {
+                    inline.draw(runtime.buffer, runtime.cursor)
+                } else {
+                    terminal.write(renderer.render(runtime.buffer, runtime.cursor))
+                }
                 terminal.flush()
                 dirty = false
             }
             if (runtime.quitRequested || terminal.terminationRequested) return
             val wait = runtime.nextWakeup()?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt() ?: -1
-            var event = terminal.poll(wait)
+            var event = poll(wait)
             var handled = 0
             while (event != null) {
                 handle(event)
                 dirty = true
                 if (runtime.quitRequested || terminal.terminationRequested) return
                 // Rebuild so the next event in this batch sees the updated UI.
-                runtime.update(terminal.size())
+                runtime.update(screenSize())
                 if (++handled >= 256) break
-                event = terminal.poll(0)
+                event = poll(0)
             }
             if (runtime.fireTimers()) dirty = true
         }
     }
+
+    private fun screenSize() = inline?.size ?: terminal.size()
+
+    private fun poll(timeoutMillis: Int) = if (inline != null) inline.poll(timeoutMillis) else terminal.poll(timeoutMillis)
 
     private fun handle(event: tessera.terminal.Event) {
         when {
