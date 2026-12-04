@@ -23,6 +23,8 @@ Snippets below are bodies of a `Ui` function; the output shown is a snapshot.
 - [Navigation](#navigation): `breadcrumbs`, `pagination`, `collapsible`, `link`
 - [Display](#display): `progressBar`, `gauge`, `sparkline`, `barChart`, `spinner`, `badge`, `divider`,
   `statusBar`, `keyHints`, `stepper`, `kbd`
+- [Cards and panels](#cards-and-panels): `railCard`, `statusLine`, `notice`, `banner`, `checklist`,
+  `keyChoices`, `picker`, `diffBlock`
 - [Overlays](#overlays): `dialog`, `confirmDialog`, `toasts`, `menu`, `menuBar`, `commandPalette`
 
 ## Inputs
@@ -802,6 +804,248 @@ column(gap = 1) {
 ✓ Plan ─── ● Build ─── ○ Deploy
 
  Ctrl+S  save
+```
+
+## Cards and panels
+
+Building blocks for transcript-style screens such as chat clients, build monitors and review tools. They
+only draw what they are given: you run the command, rank the matches and compute the diff. None adds a
+margin; put them in a padded column to indent them. Glyphs come from the theme (rails and connectors from
+its border style, `·` and `…` from its glyphs), so `--ascii` and `--mono` keep working, and each glyph can
+be overridden.
+
+### railCard
+
+```kotlin
+railCard(title, phase = CardPhase.Done, body: List<Line> = emptyList(), modifier, subject: String? = null,
+    meta: List<String> = emptyList(), icon: String? = null, footer: Line? = null, status: String? = null,
+    expanded = false, foldHead = 6, foldTail = 5, foldHint: ((Int) -> Line)? = null, intent = Intent.Info,
+    rail: String? = null, separator: String? = null, tick: Long? = null, reducedMotion = false,
+    spinner = SpinnerStyle.Dots, wrap = true, content: (Ui.() -> Unit)? = null)
+```
+
+One unit of work, such as a command and its output, against a left rail. The header (`icon title subject ·
+meta…`) and the rail are in the `intent` color, or the danger color once `CardPhase.Failed`. A body longer
+than `foldHead + foldTail + 1` lines folds its middle into a muted hint (`… N more lines`, or `foldHint`)
+unless `expanded`; a failed card never folds. `footer` ends a finished card (muted, or in the danger color
+when failed). While `CardPhase.Pending` the rail is a spinner and the last row is `status`: the spinner
+follows `tick` if you pass one, otherwise it animates on its own; `reducedMotion` stops it on its first
+frame. `content` is built between the body and the footer, without the rail (a `diffBlock`, say). Long body
+lines wrap under the rail, or are cut when `wrap = false`. `CardFold.of(count, head, tail)` is the folding
+rule as a function.
+
+```kotlin
+railCard(
+    "bash", subject = "seq 20", icon = "⚙", meta = listOf("8ms", "exit 0"),
+    body = (1..20).map { Line("$it") } + Line("[exit 0 in 8ms]"), footer = Line("✓ 0B 8ms"),
+)
+railCard("bash", CardPhase.Pending, subject = "sleep 5", icon = "⚙", status = "0.7s")
+```
+
+```
+⚙ bash seq 20 · 8ms · exit 0
+│ 1
+│ 2
+│ 3
+│ 4
+│ 5
+│ 6
+│ … 10 more lines
+│ 17
+│ 18
+│ 19
+│ 20
+│ [exit 0 in 8ms]
+│ ✓ 0B 8ms
+⚙ bash sleep 5
+⠧ 0.7s
+```
+
+### statusLine
+
+```kotlin
+statusLine(segments: List<StatusSegment>, modifier, separator: String? = null, style: Style? = null)
+```
+
+A one-row line of segments joined by a muted ` · ` (` . ` with ASCII glyphs). It never wraps: while the
+segments don't fit, the one with the lowest `priority` (the latest of equals) is dropped, so the result
+depends only on the width. `StatusSegment.PINNED` segments stay; if they alone overflow, the start group is
+cut with an ellipsis. `StatusSegment(text, priority = 0, side = StatusSide.Start)` is plain text;
+`side = StatusSide.End` segments are right-aligned. `StatusSegment.badge(label, intent, variant)` draws a
+`badge`. `StatusSegment.fit(segments, width, separatorWidth)` is the fitting rule as a function.
+
+```kotlin
+statusLine(listOf(
+    StatusSegment("sonnet-5", StatusSegment.PINNED),
+    StatusSegment("ctx ▰▰▰▱▱ 41%", StatusSegment.PINNED),
+    StatusSegment("workspace-write", 2),
+    StatusSegment("cache 60%", 0),
+    StatusSegment("⎇ main +12 −3", 3),
+    StatusSegment.badge("default", Intent.Neutral),
+))
+```
+
+```
+sonnet-5 · ctx ▰▰▰▱▱ 41% · workspace-write · cache 60% · ⎇ main +12 −3 · [default]
+sonnet-5 · ctx ▰▰▰▱▱ 41% · workspace-write · ⎇ main +12 −3 · [default]
+sonnet-5 · ctx ▰▰▰▱▱ 41% · ⎇ main +12 −3 · [default]
+```
+
+(The same line at 90, 70 and 55 columns.)
+
+### notice and banner
+
+```kotlin
+notice(message: String, intent = Intent.Neutral, modifier, tag: String? = null, style: Style? = null)
+banner(message: String, intent = Intent.Danger, modifier, badge = "!")
+```
+
+`notice` is a message line drawn entirely in its level's style: muted for `Intent.Neutral`, the intent's
+color otherwise (`Theme.noticeStyle(intent)`). `tag` goes first; lines after the first, from `\n` or from
+wrapping, are indented under the message. `banner` is a single row for something that must stay visible: a
+filled badge (reverse video without colors) and the bold message in the same color, cut with an ellipsis.
+
+```kotlin
+notice("hook `fmt` ran", tag = "[info]")
+notice("skill `deploy` skipped: bad frontmatter", Intent.Warning, tag = "[warn]")
+notice("budget exceeded", Intent.Danger, tag = theme.glyphs.cross)
+notice("compacted; earlier turns summarised as —\nEarlier: the user asked for the loop.", tag = "—")
+banner("sandbox off: shell commands run unconfined")
+```
+
+```
+[info] hook `fmt` ran
+[warn] skill `deploy` skipped: bad frontmatter
+✗ budget exceeded
+— compacted; earlier turns summarised as —
+  Earlier: the user asked for the loop.
+ !  sandbox off: shell commands run unconfined
+```
+
+### checklist
+
+```kotlin
+checklist(items: List<ChecklistItem>, modifier, title: String? = null, marks = ChecklistMarks())
+```
+
+A titled task list. `ChecklistItem(label, state)` is `CheckState.Done`, `Active` or `Pending`; the title is
+in the theme's title style and the active row is strong. Long labels wrap under themselves. The default
+marks `[x] [~] [ ]` are plain ASCII; `ChecklistMarks(done, active, pending)` changes them.
+
+```kotlin
+checklist(
+    listOf(
+        ChecklistItem("read the loop", CheckState.Done),
+        ChecklistItem("write cells", CheckState.Active),
+        ChecklistItem("snapshots"),
+    ),
+    title = "todo",
+)
+```
+
+```
+todo
+[x] read the loop
+[~] write cells
+[ ] snapshots
+```
+
+### keyChoices
+
+```kotlin
+keyChoices(choices: List<KeyChoice>, modifier, style = KeyChoiceStyle.Mnemonic, gap = 2, enabled = true,
+    state = remember…, onChoose: (KeyChoice) -> Unit)
+```
+
+A row of answers, each with the key that picks it: `KeyChoice("y", "yes")` is written `[y]es` with
+`Mnemonic` (`[enter] run` when the label doesn't start with the key) and `1) staging` with `Numbered`. It is
+focusable, so it takes focus as the first widget of a `dialog` or other modal overlay. Keys: a choice's key
+picks it; Left/Right and Home/End move a highlight that Enter picks. Mouse: click a choice.
+
+```kotlin
+if (asking) dialog("approve bash git push --force?", onDismiss = { asking = false }) {
+    keyChoices(listOf(KeyChoice("y", "yes"), KeyChoice("s", "session"), KeyChoice("n", "no"), KeyChoice("e", "edit"))) {
+        answer(it.key)
+        asking = false
+    }
+}
+```
+
+```
+[y]es  [s]ession  [n]o  [e]dit
+```
+
+### picker
+
+```kotlin
+picker(items: List<PickerItem>, state: ListState, modifier, title: String? = null, query = "", maxVisible = 10,
+    separator: String? = null, connector: String? = null, emptyText = "No matches", enabled = true,
+    onChoose: ((PickerItem) -> Unit)? = null)
+```
+
+A titled `list` to pick from, at most `maxVisible` rows tall. `PickerItem(label, secondary, meta, children)`
+shows the label, then the muted `secondary` text behind ` · ` and the muted `meta` right-aligned; children
+sit under their parent after a `└` connector (`+` with ASCII borders), two cells deeper per level. A
+non-blank `query` filters every depth with `FuzzyMatch`, flat and best first, highlighting the matched
+characters; pass `""` if you rank the items yourself. Keys and mouse work as in `list`; you can also drive
+`state.selected` from a text field. `PickerNode.rows(items, query)` returns the rows shown.
+
+```kotlin
+val sessions = remember { ListState() }
+picker(
+    listOf(
+        PickerItem("auth work", "/tmp/work", "3h", listOf(PickerItem("auth: try b", "/tmp/work", "2h"))),
+        PickerItem("docs", "/tmp/work", "9d"),
+    ),
+    sessions,
+    title = "resume:",
+) { resume(it) }
+```
+
+```
+resume:
+▸ auth work · /tmp/work               3h
+  └ auth: try b · /tmp/work           2h
+  docs · /tmp/work                    9d
+```
+
+### diffBlock
+
+```kotlin
+diffBlock(path, rows: List<DiffRow>, modifier, added: Int? = null, removed: Int? = null, layout = DiffLayout.Stacked,
+    lineNumbers = layout == DiffLayout.SideBySide, expanded = true, onToggle: ((Boolean) -> Unit)? = null,
+    icon: String? = null, minus: String? = null)
+```
+
+One file's diff, already computed: a strong header `± path  +n −m` (`* path  +n -m` with ASCII glyphs) and,
+while `expanded`, the rows. `DiffLine(kind, text, oldNumber, newNumber)` spans the width: `Context`,
+`Added` (`+`, success color), `Removed` (`-`, danger color), `Hunk` (info color) and `Meta` (muted) lines.
+`DiffPair(old, new)` pairs lines for `DiffLayout.SideBySide`: old on the left, new on the right, a divider
+between, and an empty half where one side is null; stacked, the old line comes first. Give a line
+`DiffSegment(text, emphasized = true)` pieces for a word diff: changed words are drawn reversed, the rest
+of the line dimmed. `lineNumbers` puts each side's number before the sign. The block never diffs and never
+chooses a layout for you. With `onToggle` the header is focusable and Enter, Space or a click toggles it.
+Put blocks in a `scroll` to scroll a long diff.
+
+```kotlin
+diffBlock(
+    "src/loop.rs",
+    listOf(
+        DiffLine(DiffKind.Hunk, "@@ -10,3 +10,3 @@"),
+        DiffPair(DiffLine(DiffKind.Context, "fn step() {", 10, 10), DiffLine(DiffKind.Context, "fn step() {", 10, 10)),
+        DiffPair(DiffLine(DiffKind.Removed, "    count;", oldNumber = 11), DiffLine(DiffKind.Added, "    quantity;", newNumber = 11)),
+        DiffPair(null, DiffLine(DiffKind.Added, "    tax;", newNumber = 12)),
+    ),
+    added = 2, removed = 1, layout = DiffLayout.SideBySide,
+)
+```
+
+```
+± src/loop.rs  +2 −1
+@@ -10,3 +10,3 @@
+10  fn step() {        │10  fn step() {
+11 -    count;         │11 +    quantity;
+                       │12 +    tax;
 ```
 
 ## Overlays
