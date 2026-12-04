@@ -69,7 +69,8 @@ The library targets `macosArm64`, `macosX64`, `linuxX64` and `linuxArm64`.
 
 ## Quick start
 
-Tessera is built from source. You need JDK 21; the Gradle wrapper in this repository downloads Gradle.
+Tessera releases go to Maven Central (see [Using from Maven Central](#using-from-maven-central)); you can also build it
+from source. You need JDK 21; the Gradle wrapper in this repository downloads Gradle.
 
 ### Inside this repository
 
@@ -89,8 +90,8 @@ Put the code above in `examples/greeter/src/commonMain/kotlin/Main.kt` and build
 
 ### In your own project
 
-Check out Tessera next to your project and include it as a composite build. Gradle then resolves
-`tessera:<module>` to the projects of the included build:
+To build from source, check out Tessera next to your project and include it as a composite build. Gradle then
+resolves `io.github.pyrlyn:<module>` to the projects of the included build:
 
 ```kotlin
 // settings.gradle.kts
@@ -116,7 +117,26 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation("tessera:tessera-widgets")
+            implementation("io.github.pyrlyn:tessera-widgets")
+        }
+    }
+}
+```
+
+### Using from Maven Central
+
+Releases go to Maven Central under the group `io.github.pyrlyn`, one artifact per module (`tessera-core`,
+`tessera-terminal`, `tessera-ui`, `tessera-widgets`). The first release is `0.1.0-rc.3`; it is not published yet.
+Depending on `tessera-widgets` brings in every module:
+
+```kotlin
+// build.gradle.kts of a Kotlin Multiplatform project
+repositories { mavenCentral() }
+
+kotlin {
+    sourceSets {
+        commonMain.dependencies {
+            implementation("io.github.pyrlyn:tessera-widgets:0.1.0-rc.3")
         }
     }
 }

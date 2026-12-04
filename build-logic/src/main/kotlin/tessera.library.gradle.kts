@@ -1,7 +1,13 @@
-// Convention for every tessera library module: Kotlin/Native targets, explicit API, kotlin.test.
+// Convention for every tessera library module: Kotlin/Native targets, explicit API, kotlin.test,
+// and Maven Central publishing. Coordinates and POM metadata come from gradle.properties
+// (GROUP, VERSION_NAME, POM_*; each module sets POM_NAME and POM_DESCRIPTION in its own gradle.properties).
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
+    id("com.vanniktech.maven.publish")
 }
+
+group = providers.gradleProperty("GROUP").get()
+version = providers.gradleProperty("VERSION_NAME").get()
 
 kotlin {
     explicitApi()

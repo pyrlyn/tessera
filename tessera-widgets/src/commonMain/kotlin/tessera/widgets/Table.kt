@@ -1,6 +1,5 @@
 package tessera.widgets
 
-import kotlin.jvm.JvmName
 import tessera.core.Canvas
 import tessera.core.Line
 import tessera.core.Rect
@@ -406,7 +405,6 @@ public fun Ui.table(
  * table(state, listOf(Column("Name"), Column("Role")), listOf(listOf("Ada", "Engineer"), listOf("Linus", "Maintainer")))
  * ```
  */
-@JvmName("tableOfStrings")
 public fun Ui.table(
     state: TableState,
     columns: List<Column>,
