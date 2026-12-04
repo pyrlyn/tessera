@@ -21,7 +21,7 @@ import tessera.terminal.tty.tessera_tty_write_all
 
 /**
  * The process' terminal on macOS and Linux: stdin/stdout in raw mode, xterm-compatible escape sequences for
- * the alternate screen, mouse (SGR reports), bracketed paste and focus events.
+ * the alternate screen, mouse (SGR reports), bracketed paste, focus events and the kitty keyboard protocol.
  *
  * Signals are turned into events: SIGWINCH becomes a [ResizeEvent]; SIGTERM, SIGHUP and SIGINT set
  * [terminationRequested]; SIGTSTP (`kill -TSTP`) suspends like [suspendProcess]; after SIGCONT the terminal is
@@ -182,12 +182,7 @@ public class PosixTerminal : Terminal {
     }
 
     private fun enterModes() {
-        val o = options
-        if (o.alternateScreen) write("\u001b[?1049h")
-        write("\u001b[?25l")
-        if (o.bracketedPaste) write("\u001b[?2004h")
-        mouseMode(o.mouse)?.let { write("\u001b[?${it}h\u001b[?1006h") }
-        if (o.focusEvents) write("\u001b[?1004h")
+        write(TerminalModes.enter(options))
         flush()
         modesActive = true
     }
@@ -203,20 +198,7 @@ public class PosixTerminal : Terminal {
     }
 
     /** Undoes [enterModes] in reverse order; also handed to the C exit hook. */
-    private fun leaveSequence(o: TerminalOptions): String = buildString {
-        if (o.focusEvents) append("\u001b[?1004l")
-        mouseMode(o.mouse)?.let { append("\u001b[?1006l\u001b[?${it}l") }
-        if (o.bracketedPaste) append("\u001b[?2004l")
-        append("\u001b[0m\u001b[?25h")
-        if (o.alternateScreen) append("\u001b[?1049l")
-    }
-
-    private fun mouseMode(mode: MouseMode): Int? = when (mode) {
-        MouseMode.Off -> null
-        MouseMode.Buttons -> 1000
-        MouseMode.Drag -> 1002
-        MouseMode.Motion -> 1003
-    }
+    private fun leaveSequence(o: TerminalOptions): String = TerminalModes.leave(o)
 
     private companion object {
         const val READ_SIZE = 4096

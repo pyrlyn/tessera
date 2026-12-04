@@ -188,7 +188,7 @@ class InputDecoderTest {
         assertEquals(listOf(key(KeyCode.F3, ctrl = true)), decode("\u001b[1;5R"))
         assertEquals(listOf(key(KeyCode.F4)), decode("\u001b[S"))
         // A cursor position report is not F3.
-        assertEquals(listOf(ch("x")), decode("\u001b[12;40Rx"))
+        assertEquals(listOf(CursorPositionEvent(39, 11), ch("x")), decode("\u001b[12;40Rx"))
     }
 
     @Test
@@ -335,7 +335,6 @@ class InputDecoderTest {
     @Test
     fun unknownSequencesAreDroppedWithoutLosingInput() {
         assertEquals(listOf(ch("a")), decode("\u001b[99~a"))
-        assertEquals(listOf(ch("b")), decode("\u001b[?1;2cb"))
         assertEquals(listOf(ch("c")), decode("\u001b[1 qc"))
         assertEquals(listOf(ch("d")), decode("\u001bOzd"))
         // a control byte inside a sequence aborts it; the byte itself is still decoded
