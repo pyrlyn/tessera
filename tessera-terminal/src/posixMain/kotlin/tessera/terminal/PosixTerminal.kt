@@ -21,7 +21,7 @@ import tessera.terminal.tty.tessera_tty_write_all
 
 /**
  * The process' terminal on macOS and Linux: stdin/stdout in raw mode, xterm-compatible escape sequences for
- * the alternate screen, mouse (SGR reports), bracketed paste and focus events.
+ * the alternate screen, mouse (SGR reports), bracketed paste, focus events and the kitty keyboard protocol.
  *
  * Signals are turned into events: SIGWINCH becomes a [ResizeEvent]; SIGTERM, SIGHUP and SIGINT set
  * [terminationRequested]; SIGTSTP (`kill -TSTP`) suspends like [suspendProcess]; after SIGCONT the terminal is
@@ -79,7 +79,7 @@ public class PosixTerminal : Terminal {
         decoder = InputDecoder()
         queue.clear()
         terminate = false
-        val reset = leaveSequence(options).encodeToByteArray()
+        val reset = TerminalModes.leave(options).encodeToByteArray()
         reset.usePinned { tessera_tty_set_reset_sequence(it.addressOf(0), reset.size) }
         tessera_tty_install_signals()
         enterModes()
@@ -182,7 +182,7 @@ public class PosixTerminal : Terminal {
     }
 
     private fun enterModes() {
-        write(enterSequence(options))
+        write(TerminalModes.enter(options))
         flush()
         modesActive = true
     }
@@ -193,7 +193,7 @@ public class PosixTerminal : Terminal {
             return
         }
         modesActive = false
-        write(leaveSequence(options))
+        write(TerminalModes.leave(options))
         flush()
     }
 
