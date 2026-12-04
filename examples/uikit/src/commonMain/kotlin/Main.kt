@@ -11,8 +11,8 @@ import tessera.ui.ScrollState
 
 /** All kit cells, in the order of the Figma page. */
 fun allCells(): List<KitCell> {
-    val order = listOf("Foundations", "Inputs", "Collections", "Navigation", "Display", "Overlays")
-    return (coreKit() + extraKit()).sortedBy { order.indexOf(it.category) } // stable: keeps component order
+    val order = listOf("Foundations", "Inputs", "Collections", "Navigation", "Display", "Panels", "Overlays")
+    return (coreKit() + extraKit() + panelKit()).sortedBy { order.indexOf(it.category) } // stable: keeps component order
 }
 
 /**
