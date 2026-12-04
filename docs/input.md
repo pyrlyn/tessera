@@ -177,6 +177,22 @@ rows, menu items and other widgets highlight on hover; custom nodes can read `is
 Hover is decoration only: everything must stay usable with the keyboard. In snapshot mode `--hover=x,y`
 moves the pointer.
 
+## Kitty keyboard protocol
+
+The legacy key encoding cannot tell Ctrl+Enter, Shift+Enter or Alt+Enter from Enter on most terminals, and a lone
+Escape from the start of a sequence. Terminals that speak the
+[kitty keyboard protocol](https://sw.kovidgoyal.net/kitty/keyboard-protocol/) (kitty, Ghostty, WezTerm, foot,
+recent iTerm2 and others) report such keys unambiguously once asked to:
+
+```kotlin
+runApp(args, AppConfig(kittyKeyboardFlags = KittyKeyboard.DISAMBIGUATE_ESCAPE_CODES)) { … }
+```
+
+The flags are pushed when the app starts and popped when it ends, crashes or is killed; terminals without the
+protocol ignore both. With `KittyKeyboard.REPORT_EVENT_TYPES` repeats and releases are reported too, as
+`KeyEvent.kind`; the UI routes presses and repeats only, so bindings do not fire twice. Keys a `KeyEvent` cannot
+express (Super or Hyper held, F13 and up, media keys) are dropped.
+
 ## Paste
 
 Bracketed paste is always on: text pasted into the terminal arrives as one `PasteEvent` instead of a burst

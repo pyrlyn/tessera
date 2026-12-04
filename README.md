@@ -50,8 +50,10 @@ fun main(args: Array<String>) = runApp(args, AppConfig(title = "Greeter", mouse 
   that is downsampled automatically for 256- and 16-color terminals.
 - **Efficient output.** Frames are diffed cell by cell and written with synchronized output, so there is no
   flicker even over SSH.
-- **Robust terminal handling.** Raw mode, alternate screen, bracketed paste, resize, Ctrl+Z suspend and
-  signals. The terminal is restored on exit, on uncaught errors and on termination signals.
+- **Inline mode.** A live region at the bottom of the terminal, with finished lines printed above it into the
+  shell's own scrollback, for chats, logs and REPLs ([Architecture](docs/architecture.md#inline-mode)).
+- **Robust terminal handling.** Raw mode, alternate screen, bracketed paste, the kitty keyboard protocol,
+  resize, Ctrl+Z suspend and signals. The terminal is restored on exit, on uncaught errors and on termination signals.
 - **Testable.** `UiTester` drives a UI headlessly with a virtual clock, and every app can write snapshots as
   text, ANSI, JSON or SVG from the command line.
 

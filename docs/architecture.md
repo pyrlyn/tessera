@@ -69,7 +69,10 @@ stdin bytes ──InputDecoder──▶ Event ──quit/suspend keys?──▶ 
 - **Decoding.** `InputDecoder` turns raw bytes into `KeyEvent`, `MouseEvent`, `PasteEvent` and
   `FocusEvent` values. It handles UTF-8 (one code point per key), CSI and SS3 sequences with modifier
   parameters (`ESC [1;5A` is Ctrl+Up), legacy control characters, Alt as an ESC prefix, SGR (1006) and X10
-  mouse reports and bracketed paste. Overlong or malformed sequences are skipped. A lone ESC is ambiguous
+  mouse reports and bracketed paste. Keys of the kitty keyboard protocol (`CSI 13;5u` is Ctrl+Enter) arrive as
+  ordinary `KeyEvent`s, with the event type (press, repeat, release) in `KeyEvent.kind`. Replies to queries
+  arrive as events too: a cursor position report as `CursorPositionEvent`, a private CSI reply or an OSC string
+  whole as `TerminalReplyEvent`. Overlong or malformed sequences are skipped. A lone ESC is ambiguous
   (the Escape key, or the start of a sequence); the backend waits 30 ms for more bytes and then calls
   `flushTimeout()`, which reports it as Escape.
 - **Signals become events.** The terminal size change (SIGWINCH) arrives as a `ResizeEvent`.
@@ -89,10 +92,15 @@ bracket its use:
 | Checks that stdin and stdout are a terminal (otherwise it throws with a hint) | |
 | Saves the termios settings and enters raw mode: no echo, no line buffering, no signals from Ctrl+C/Ctrl+Z (they arrive as keys), no CR/LF translation, no flow control | termios restored |
 | Installs flag-only handlers for SIGWINCH, SIGTERM, SIGHUP, SIGINT, SIGTSTP and SIGCONT, plus a self-pipe that wakes up `poll` | previous handlers restored |
-| Alternate screen `?1049h`, cursor hidden `?25l` | `?1049l`, `?25h` |
+| Alternate screen `?1049h` (unless `alternateScreen = false`), cursor hidden `?25l` | `?1049l`, `?25h` |
 | Bracketed paste `?2004h` | `?2004l` |
 | Mouse `?1000h`/`?1002h`/`?1003h` with SGR `?1006h`, as `MouseMode` asks | turned off |
 | Focus events `?1004h` (when `TerminalOptions.focusEvents`) | turned off |
+| Kitty keyboard flags pushed with `CSI > flags u` (when `TerminalOptions.kittyKeyboardFlags` is not 0) | popped with `CSI < u`, first |
+
+`TerminalModes.enter` and `TerminalModes.leave` build these sequences; `HeadlessTerminal` writes the same bytes to
+its `output`, so a test can check what a real terminal would have been sent. The leave sequence is also what the
+exit hook and a repeated termination signal write, so the keyboard flags are popped on a crash too.
 
 `runApp` also saves the window title, sets it to `AppConfig.title` and puts the old one back at the end.
 
@@ -157,6 +165,51 @@ fun rawTerminal() {
 
 `poll(timeoutMillis)` returns the next event, or null when the timeout passes (`-1` waits forever, `0`
 only checks). Ctrl+C is an ordinary key here; `terminationRequested` reports the termination signals.
+
+## Inline mode
+
+An app that should leave its output in the shell's scrollback (a chat, a build log, a REPL) runs inline: start the
+terminal with `alternateScreen = false` and draw through an `InlineScreen`, or pass `AppConfig(inlineRows = n)`
+to `runApp`.
+
+```kotlin
+terminal.start(TerminalOptions(alternateScreen = false, kittyKeyboardFlags = KittyKeyboard.DISAMBIGUATE_ESCAPE_CODES))
+val screen = InlineScreen(terminal) { size -> minOf(15, size.height - 2) }
+screen.start()
+try {
+    while (!runtime.quitRequested && !terminal.terminationRequested) {
+        runtime.update(screen.size)
+        screen.draw(runtime.render(), runtime.cursor)
+        screen.insertAbove(finishedLines())        // into the scrollback, above the region
+        when (val event = screen.poll(50)) {
+            null -> {}
+            is ResizeEvent -> {}                      // the region was rebuilt: the next draw repaints it
+            else -> runtime.dispatch(event)
+        }
+        runtime.fireTimers()
+    }
+} finally {
+    screen.stop()
+    terminal.stop()
+}
+```
+
+- **The region.** `start` asks the terminal where the cursor is (`CSI 6n`) and puts the region's first row
+  there, scrolling the screen up when the rows below are too few; a terminal that does not answer within
+  100 ms gets the region at the bottom. `draw` diffs the frame against the last one, like `FrameRenderer`, at
+  the region's row; `stop` clears the region and leaves the cursor on its first row.
+- **Printing above.** `insertAbove` writes lines into the rows above the region with a scrolling region
+  (DECSTBM `CSI 1;top r`, then `CSI n S`): one scroll per inserted block, the region itself is not repainted,
+  and the rows that leave the top of the screen go into the terminal's scrollback. While the region is not at
+  the bottom yet it moves down instead (`CSI n T` over the region and the rows below it). Trailing blanks are
+  not written, so copied lines have no trailing spaces.
+- **Resizing.** A dragged window sends a burst of size changes. `poll` swallows them and waits until the size
+  has held still for 16 ms; then it asks for the cursor again, since the terminal moved the cursor along with
+  its line, clears the old region from where it is now and builds a new one there. Until then nothing is drawn
+  and inserted lines are held back, so neither a stale frame nor a line reaches the scrollback twice. The
+  caller sees one `ResizeEvent` with the region's new size.
+- **Links.** Cells cannot carry escape sequences, so `draw` and `insertAbove` take a `Hyperlinks` map of the
+  cells that link somewhere and write OSC 8 around them.
 
 ## Design choices
 
