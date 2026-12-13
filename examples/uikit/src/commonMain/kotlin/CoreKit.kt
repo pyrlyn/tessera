@@ -79,14 +79,14 @@ fun coreKit(): List<KitCell> = kit {
     category("Inputs") {
         component("Button", "button(\"Deploy\", variant = ButtonVariant.Filled) { … }", "Four variants; focus shows as edge marks, accent brackets, a fill or a border, hover underlines or bolds the label, disabled is muted.") {
             for (v in ButtonVariant.entries) for (s in STATES) {
-                state("Variant=${v.name}, State=$s", 20, 4, focused = s == "Focused", act = { if (s == "Hover") hover("Deploy") }) {
+                state("Style=${v.name}, State=$s", 20, 4, focused = s == "Focused", act = { if (s == "Hover") hover("Deploy") }) {
                     button("Deploy", variant = v, intent = Intent.Accent, enabled = s != "Disabled") {}
                 }
             }
         }
         component("Button intent", "button(\"Delete\", intent = Intent.Danger) { … }", "Every variant can carry an intent: neutral, accent, info, success, warning or danger.") {
             for (v in listOf(ButtonVariant.Filled, ButtonVariant.Outlined)) for (i in Intent.entries) {
-                state("Variant=${v.name}, Intent=${i.name}", 20, 4) { button(i.name, variant = v, intent = i) {} }
+                state("Style=${v.name}, Tone=${i.name}", 20, 4) { button(i.name, variant = v, intent = i) {} }
             }
         }
         component("Checkbox", "checkbox(checked, \"Remember me\") { checked = it }", "Space or a click toggles. Focus highlights the label.") {
@@ -233,7 +233,7 @@ fun coreKit(): List<KitCell> = kit {
     category("Display") {
         component("Progress bar", "progressBar(0.62, label = \"Upload\")", "Determinate progress with sub-cell precision, or an indeterminate sweep.") {
             for (st in ProgressStyle.entries) for (i in listOf(Intent.Accent, Intent.Success, Intent.Warning, Intent.Danger)) {
-                state("Style=${st.name}, Intent=${i.name}", 40, 1) {
+                state("Style=${st.name}, Tone=${i.name}", 40, 1) {
                     progressBar(0.62, Modifier.width(38), label = "Upload", intent = i, style = st)
                 }
             }
@@ -243,7 +243,7 @@ fun coreKit(): List<KitCell> = kit {
         }
         component("Badge", "badge(\"live\", Intent.Success)", "Short status label, filled or outlined.") {
             for (v in BadgeVariant.entries) for (i in Intent.entries) {
-                state("Variant=${v.name}, Intent=${i.name}", 14, 1) { badge(i.name.lowercase(), i, v) }
+                state("Style=${v.name}, Tone=${i.name}", 14, 1) { badge(i.name.lowercase(), i, v) }
             }
         }
         component("Gauge", "gauge(cpu, label = \"CPU\")", "Labelled meter that turns warning and danger above thresholds.") {
@@ -252,7 +252,7 @@ fun coreKit(): List<KitCell> = kit {
             }
         }
         component("Sparkline", "sparkline(samples)", "A trend in one row of block characters.") {
-            for (i in listOf(Intent.Accent, Intent.Success, Intent.Info)) state("Intent=${i.name}", 16, 1) { sparkline(SPARK, Modifier.width(16), intent = i) }
+            for (i in listOf(Intent.Accent, Intent.Success, Intent.Info)) state("Tone=${i.name}", 16, 1) { sparkline(SPARK, Modifier.width(16), intent = i) }
         }
         component("Bar chart", "barChart(listOf(\"Mon\" to 12.0, …))", "Horizontal or vertical bars with values.") {
             val bars = listOf("Mon" to 12.0, "Tue" to 30.0, "Wed" to 18.0, "Thu" to 24.0, "Fri" to 9.0)
@@ -311,7 +311,7 @@ fun coreKit(): List<KitCell> = kit {
         }
         component("Toast", "toasts.show(\"Saved\", Intent.Success)", "Short notifications that stack in a corner and expire.") {
             for (i in listOf(Intent.Info, Intent.Success, Intent.Warning, Intent.Danger)) {
-                state("Intent=${i.name}", 40, 4) {
+                state("Tone=${i.name}", 40, 4) {
                     val st = remember { ToastState().apply { show(when (i) { Intent.Success -> "Deployed to staging"; Intent.Warning -> "Disk 91% full"; Intent.Danger -> "Build failed"; else -> "3 new commits" }, i) } }
                     toasts(st)
                 }

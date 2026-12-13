@@ -175,9 +175,11 @@ Figma UI kit:
 node tools/uikit-figma.js build/kit build/kit/figma
 ```
 
-The second command writes Figma plugin scripts (`00-setup.js`, then one per batch of components). Run them in order,
-for example with the Figma plugin API or the Figma MCP `use_figma` tool: they build the "UI Kit" page with a
-"Tessera Terminal" variable collection (Dark and Light modes) and one component set per widget.
+The second command writes Figma plugin scripts (`00-setup.js`, then one per batch of components, the state guide
+and a Light preview). Run them in order, for example with the Figma plugin API or the Figma MCP `use_figma` tool:
+they build the "TUI UIkit" page in the structure of the Pyrlyn TUI Kit, with the "TUI · Color" palette (Dark and
+Light modes), the "TUI · Themes" `ui/` roles, the "TUI · Grid" metrics and one component set per widget. See
+[Theming](docs/theming.md#design-kit-roles) for how the kit's roles map to `Theme`.
 
 ## Documentation
 

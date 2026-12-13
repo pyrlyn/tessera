@@ -7,7 +7,7 @@ import tessera.ui.Ui
 import tessera.ui.testing.UiTester
 
 /**
- * One rendered state of a component, for example `Button` with `Variant=Filled, State=Focused`.
+ * One rendered state of a component, for example `Button` with `Style=Filled, State=Focused`.
  *
  * [variant] uses Figma's variant syntax (`Prop=Value, Prop=Value`) so the exported cells become a
  * component set with properties. [content] builds the control; [act] drives it into the state (focus,
