@@ -178,8 +178,18 @@ node tools/uikit-figma.js build/kit build/kit/figma
 The second command writes Figma plugin scripts (`00-setup.js`, then one per batch of components, the state guide
 and a Light preview). Run them in order, for example with the Figma plugin API or the Figma MCP `use_figma` tool:
 they build the "TUI UIkit" page in the structure of the Pyrlyn TUI Kit, with the "TUI · Color" palette (Dark and
-Light modes), the "TUI · Themes" `ui/` roles, the "TUI · Grid" metrics and one component set per widget. See
+Light modes), the "TUI · Themes" `ui/` roles, the "TUI · Grid" metrics and one component set per widget, placed
+in the kit's Foundations, Atoms, Molecules, Organisms and Examples sections. See
 [Theming](docs/theming.md#design-kit-roles) for how the kit's roles map to `Theme`.
+
+`uikit --flow` runs the kit's "Keyboard · Terminal" page: the services table, its file menu and the command
+palette, in a 60, 80 or 140 column viewport (keys `1`, `2`, `3`). Arrows select rows, `M` opens the menu, `P` the
+palette, `Esc` goes back.
+
+The uikit tests (`./gradlew :examples:uikit:macosArm64Test`) check the kit against the Figma file: the same 41
+component sets and 213 variants, every disabled state drawn with `Theme.disabled` and no accent, every focused
+state with the accent or the cursor, error states and tones in their colours, every state readable under
+`Theme.Mono` (`NO_COLOR`) and drawn in ASCII under `Glyphs.Ascii`, and the keyboard flow in all three widths.
 
 ## Documentation
 
