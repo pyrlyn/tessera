@@ -56,6 +56,22 @@ private val STATES = listOf("Default", "Focused", "Hover", "Disabled")
 private val FRUITS = listOf("Kotlin", "Rust", "Go", "Swift", "Zig")
 private val SPARK = listOf(3.0, 5.0, 4.0, 8.0, 6.0, 9.0, 7.0, 12.0, 10.0, 13.0, 9.0, 15.0, 14.0, 17.0, 16.0, 19.0)
 
+/** The services table of the Table cells and of the keyboard flow ([keyboardFlow]). */
+val SERVICE_COLUMNS = listOf(Column("Service", ColumnWidth.Fill()), Column("Region"), Column("CPU", align = tessera.ui.Alignment.End))
+val SERVICE_ROWS = listOf(
+    listOf("api-gateway", "eu-west-1", "42%"),
+    listOf("billing", "us-east-1", "17%"),
+    listOf("search", "eu-west-1", "8%"),
+    listOf("worker", "ap-south-1", "3%"),
+)
+const val SERVICE_TABLE_WIDTH = 42
+
+/** The file menu of the Menu cell and of the keyboard flow. */
+val FILE_MENU = listOf(
+    MenuItem("New file", "^N"), MenuItem("Open…", "^O"), MenuItem("Save", "^S"),
+    MenuItem.separator(), MenuItem("Export", enabled = false), MenuItem("Quit", "^Q"),
+)
+
 /** Every built-in control in each of its states. */
 fun coreKit(): List<KitCell> = kit {
     category("Foundations") {
@@ -179,14 +195,9 @@ fun coreKit(): List<KitCell> = kit {
                     val st = remember { TableState(sortColumn = 2) }
                     table(
                         st,
-                        listOf(Column("Service", ColumnWidth.Fill()), Column("Region"), Column("CPU", align = tessera.ui.Alignment.End)),
-                        listOf(
-                            listOf("api-gateway", "eu-west-1", "42%"),
-                            listOf("billing", "us-east-1", "17%"),
-                            listOf("search", "eu-west-1", "8%"),
-                            listOf("worker", "ap-south-1", "3%"),
-                        ),
-                        modifier = Modifier.size(42, 6), onSort = { _, _ -> },
+                        SERVICE_COLUMNS,
+                        SERVICE_ROWS,
+                        modifier = Modifier.size(SERVICE_TABLE_WIDTH, 6), onSort = { _, _ -> },
                     )
                 }
             }
@@ -285,13 +296,7 @@ fun coreKit(): List<KitCell> = kit {
         component("Menu", "menu(state, items)", "Drop-down menu with shortcuts, separators and disabled items.") {
             state("State=Open", 30, 9, focused = true) {
                 val st = remember { MenuState().apply { open() } }
-                menu(
-                    st,
-                    listOf(
-                        MenuItem("New file", "^N"), MenuItem("Open…", "^O"), MenuItem("Save", "^S"),
-                        MenuItem.separator(), MenuItem("Export", enabled = false), MenuItem("Quit", "^Q"),
-                    ),
-                )
+                menu(st, FILE_MENU)
             }
         }
         component("Menu bar", "menuBar(listOf(\"File\" to fileItems, …))", "Top-level menus opened with a click, Enter or Alt+letter.") {

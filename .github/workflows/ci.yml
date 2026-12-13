@@ -28,7 +28,8 @@ jobs:
           distribution: temurin
           java-version: "21"
       # compileCommonMainKotlinMetadata is what failed for v0.1.0-rc.2 (@JvmName on a Native-only module).
-      # linuxX64Test runs the Table string-row overload test and the rest of the library tests.
+      # linuxX64Test runs the Table string-row overload test and the rest of the library tests; the uikit
+      # tests check the kit against the Pyrlyn TUI Kit in Figma and the keyboard flow.
       - name: Compile common metadata and run linuxX64 tests
         run: >
           ./gradlew --no-daemon
@@ -40,3 +41,4 @@ jobs:
           :tessera-terminal:linuxX64Test
           :tessera-ui:linuxX64Test
           :tessera-widgets:linuxX64Test
+          :examples:uikit:linuxX64Test

@@ -19,12 +19,22 @@ fun allCells(): List<KitCell> {
  * The UI kit: every control in each of its states.
  *
  * - `uikit` opens a browser: pick a component on the left, its states are live on the right.
+ * - `uikit --flow` runs the kit's "Keyboard · Terminal" page: the services table, its menu and the command
+ *   palette, driven from the keyboard (see [keyboardFlow]).
  * - `uikit --kit-export=DIR` renders each state headlessly to `DIR/<n>.json` plus `DIR/index.json`,
  *   which `tools/uikit-figma.js` turns into Figma components.
  */
 fun main(args: Array<String>) {
     args.firstOrNull { it.startsWith("--kit-export=") }?.let { arg ->
         export(arg.substringAfter('='))
+        return
+    }
+    if ("--flow" in args) {
+        runApp(args.filter { it != "--flow" }.toTypedArray(), AppConfig(title = "Tessera keyboard flow")) {
+            val state = remember { FlowState() }
+            keyboardFlow(state)
+            onKey("q", "quit") { quit() }
+        }
         return
     }
     val cells = allCells()
@@ -60,6 +70,7 @@ private fun export(dir: String) {
         if (i > 0) index.append(",\n")
         index.append("  {")
             .append("\"category\":").append(jsonString(cell.category))
+            .append(",\"level\":").append(jsonString(cell.level))
             .append(",\"component\":").append(jsonString(cell.component))
             .append(",\"variant\":").append(jsonString(cell.variant))
             .append(",\"usage\":").append(jsonString(cell.usage))
