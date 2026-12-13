@@ -67,6 +67,13 @@ class InputsTest {
     }
 
     @Test
+    fun filledButtonFocusMarksFollowTheGlyphs() {
+        val t = UiTester(10, 1, ascii) { button("Go", variant = ButtonVariant.Filled) {} }
+        val line = t.lines()[0].trim()
+        assertTrue(line.startsWith(">") && line.endsWith("<") && "Go" in line, line)
+    }
+
+    @Test
     fun checkboxTogglesWithKeysAndClick() {
         var checked = false
         val t = UiTester(30, 3, ascii) { checkbox(checked, "Accept") { checked = it } }
@@ -113,6 +120,24 @@ class InputsTest {
         t.click("Green")
         assertEquals(1, sel)
         assertEquals("* Green", t.lines()[1].trimEnd())
+    }
+
+    @Test
+    fun focusedRadioOptionStaysVisibleWithoutColours() {
+        // Theme.Mono draws focus and selection both bold, so the focused option is underlined as well.
+        val styleOf = { focused: Boolean ->
+            val t = UiTester(20, 3, Theme.Mono) {
+                column(if (focused) Modifier else Modifier.focusable(false)) { radioGroup(listOf("Red", "Green"), 0, onSelect = {}) }
+            }
+            val red = assertNotNull(t.find("Red"))
+            t.render().style(red.x, red.y)
+        }
+        assertEquals(null, styleOf(false).underline)
+        assertEquals(true, styleOf(true).underline)
+        // With colours the accent tells them apart, and nothing is underlined.
+        val t = UiTester(20, 3) { radioGroup(listOf("Red", "Green"), 0, onSelect = {}) }
+        val red = assertNotNull(t.find("Red"))
+        assertEquals(Style(fg = Color.Magenta, bold = true), t.render().style(red.x, red.y))
     }
 
     @Test

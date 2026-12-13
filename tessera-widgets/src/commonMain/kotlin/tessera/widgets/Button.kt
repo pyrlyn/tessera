@@ -68,8 +68,8 @@ public class ButtonNode(
                 val x = ((w - labelWidth) / 2).coerceAtLeast(0)
                 canvas.text(x, 0, label, style, w - x)
                 if (active && isEnabled && w >= labelWidth + 4) {
-                    canvas.text(0, 0, "›", base)
-                    canvas.text(w - 1, 0, "‹", base)
+                    canvas.text(0, 0, t.glyphs.focusStart, base)
+                    canvas.text(w - 1, 0, t.glyphs.focusEnd, base)
                 }
             }
             ButtonVariant.Outlined -> {

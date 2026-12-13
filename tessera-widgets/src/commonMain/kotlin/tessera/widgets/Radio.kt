@@ -68,11 +68,12 @@ public class RadioGroupNode(
                 on -> t.accent + Style(bold = true)
                 else -> t.border
             }
+            val plain = if (on) t.text + Style(bold = true) else t.text
             val labelStyle = when {
                 !isEnabled -> t.disabled
-                focused && i == current -> t.accentStrong
-                on -> t.text + Style(bold = true)
-                else -> t.text
+                // Where the theme draws focus like selection (Theme.Mono: both bold), underline the focus.
+                focused && i == current -> if (t.accentStrong == plain) plain + Style(underline = true) else t.accentStrong
+                else -> plain
             }
             canvas.text(x, y, if (on) g.bullet else g.bulletEmpty, bulletStyle, right - x)
             canvas.text(x + 2, y, fitLabel(option, right - x - 2, g), labelStyle, right - x - 2)
