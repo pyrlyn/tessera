@@ -33,7 +33,7 @@ public class LinkNode(
         if (cw <= 0) return
         val underline = Style(underline = true)
         val style = when {
-            !isEnabled -> t.muted
+            !isEnabled -> t.disabled
             isFocused || isPressed -> t.selection + underline
             isHovered -> t.accentStrong + underline
             else -> t.accent + underline

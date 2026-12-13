@@ -161,7 +161,7 @@ public class TagInputNode(
         val error = state.error
         val f = flow(flowWidth(cw, ctx))
         val labelStyle = when {
-            !isEnabled -> t.muted
+            !isEnabled -> t.disabled
             focused -> t.title + t.accentStrong
             else -> t.title
         }
@@ -169,7 +169,7 @@ public class TagInputNode(
             var x = ox
             if (label != null) x += canvas.text(x, oy, label, labelStyle, cw) + 1
             val promptStyle = when {
-                !isEnabled -> t.muted
+                !isEnabled -> t.disabled
                 error != null -> t.danger
                 focused -> t.accentStrong
                 else -> t.muted
@@ -202,7 +202,7 @@ public class TagInputNode(
         val ascii = isAscii(g.cross)
         for (i in tags.indices) {
             val style = when {
-                !isEnabled -> t.muted + t.surface
+                !isEnabled -> t.disabled + t.surface
                 i == selectedTag && focused -> t.selection + Style(bold = true, underline = true)
                 else -> t.surface
             }
@@ -239,7 +239,7 @@ public class TagInputNode(
         if (cursorCol >= scroll + w) scroll = cursorCol - w + 1
         scroll = scroll.coerceAtMost((total + 1 - w).coerceAtLeast(0)).coerceAtLeast(0)
         input.scrollX = scroll
-        val drawn = canvas.text(x, y, input.text.dropWidth(scroll), if (isEnabled) t.text else t.muted, w)
+        val drawn = canvas.text(x, y, input.text.dropWidth(scroll), if (isEnabled) t.text else t.disabled, w)
         val c = completion
         if (c != null && editing && input.cursor == input.length && drawn < w) {
             val rest = c.drop(input.text.length)

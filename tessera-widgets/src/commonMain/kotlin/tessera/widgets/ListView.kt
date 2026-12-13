@@ -301,7 +301,7 @@ public class ListNode<T>(
                 val mark = if (isChecked) Span(g.bullet, t.accent) else Span(g.bulletEmpty, t.muted)
                 line = Line(listOf(mark, Span(" "))) + line
             }
-            CollectionRows.drawRow(c, row, w, line, isCursor, isFocused, t, if (isEnabled) t.text else t.muted)
+            CollectionRows.drawRow(c, row, w, line, isCursor, isFocused, t, if (isEnabled) t.text else t.disabled)
         }
         if (barVisible) {
             CollectionRows.drawScrollbar(c, cb.width - 1, 0, cb.height, state.offset, items.size, cb.height, isFocused, t)

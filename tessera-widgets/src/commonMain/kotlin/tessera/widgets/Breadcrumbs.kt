@@ -167,7 +167,7 @@ public class BreadcrumbsNode internal constructor(
             val hovered = isHovered && isEnabled && s.index in 0 until last && state.hoverX in s.x until s.x + s.width
             val style: Style = when {
                 s.index < 0 -> if (focused && c in s.hidden) t.selection else t.muted
-                !isEnabled -> t.muted
+                !isEnabled -> t.disabled
                 s.index == last -> t.strong
                 focused && s.index == c -> t.selection
                 hovered -> link + Style(underline = true)

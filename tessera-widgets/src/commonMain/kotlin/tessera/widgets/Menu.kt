@@ -100,10 +100,10 @@ internal fun popupBorder(t: Theme): BorderStyle = when {
 }
 
 /**
- * How disabled entries look: the muted color, plus dim when the theme's muted style has no color of its own
+ * How disabled entries look: [Theme.disabled], plus dim when that style has no color of its own
  * (as in [Theme.Mono]), so that they still differ from enabled ones.
  */
-internal fun disabledStyle(t: Theme): Style = if (t.muted.fg == null) t.muted + Style(dim = true) else t.muted
+internal fun disabledStyle(t: Theme): Style = if (t.disabled.fg == null) t.disabled + Style(dim = true) else t.disabled
 
 /**
  * The popup list of a [menu]. When it is taller than the space it gets, it scrolls to keep the highlighted

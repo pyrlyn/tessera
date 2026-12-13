@@ -445,7 +445,7 @@ public open class TextFieldNode(
         val focused = isFocused && isEnabled
         val frame = t.fieldFrame(focused, isEnabled, error != null)
         val labelStyle = when {
-            !isEnabled -> t.muted
+            !isEnabled -> t.disabled
             focused -> t.title + t.accentStrong
             else -> t.title
         }
@@ -455,7 +455,7 @@ public open class TextFieldNode(
                 x += canvas.text(x, oy, label, labelStyle, cw) + 1
             }
             val promptStyle = when {
-                !isEnabled -> t.muted
+                !isEnabled -> t.disabled
                 error != null -> t.danger
                 focused -> t.accentStrong
                 else -> t.muted
@@ -486,7 +486,7 @@ public open class TextFieldNode(
     }
 
     private fun drawText(canvas: Canvas, ctx: UiContext, area: Rect, focused: Boolean) {
-        val style = if (isEnabled) ctx.theme.text else ctx.theme.muted
+        val style = if (isEnabled) ctx.theme.text else ctx.theme.disabled
         drawEditLine(canvas, ctx, state, shown(ctx), area, focused, style, placeholder)
     }
 

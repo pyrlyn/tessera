@@ -30,7 +30,7 @@ fun Ui.themeTab() {
 private fun Ui.styles() = box("Theme styles") {
     val t = theme
     val samples = listOf(
-        "text" to t.text, "muted" to t.muted, "strong" to t.strong, "title" to t.title,
+        "text" to t.text, "muted" to t.muted, "disabled" to t.disabled, "strong" to t.strong, "title" to t.title,
         "accent" to t.accent, "accentStrong" to t.accentStrong, "onAccent" to t.onAccent,
         "info" to t.info, "success" to t.success, "warning" to t.warning, "danger" to t.danger,
         "border" to t.border, "borderFocused" to t.borderFocused,

@@ -64,12 +64,12 @@ public class RadioGroupNode(
             if (x >= right) break
             val on = i == selected
             val bulletStyle = when {
-                !isEnabled -> t.muted
+                !isEnabled -> t.disabled
                 on -> t.accent + Style(bold = true)
                 else -> t.border
             }
             val labelStyle = when {
-                !isEnabled -> t.muted
+                !isEnabled -> t.disabled
                 focused && i == current -> t.accentStrong
                 on -> t.text + Style(bold = true)
                 else -> t.text

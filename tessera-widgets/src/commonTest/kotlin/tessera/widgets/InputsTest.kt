@@ -8,8 +8,10 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import tessera.core.BorderStyle
+import tessera.core.Color
 import tessera.core.Glyphs
 import tessera.core.Position
+import tessera.core.Style
 import tessera.terminal.MouseAction
 import tessera.terminal.MouseButton
 import tessera.terminal.MouseEvent
@@ -22,6 +24,28 @@ class InputsTest {
     private val ascii = Theme.Default.copy(glyphs = Glyphs.Ascii, borderStyle = BorderStyle.Ascii)
 
     private fun UiTester.lines(): List<String> = text.lines()
+
+    @Test
+    fun disabledControlsUseTheDisabledRole() {
+        // A theme where "disabled" differs from "muted" and "border", so each role is visible on its own.
+        val theme = ascii.copy(disabled = Style.fg(Color.Red))
+        val t = UiTester(30, 6, theme) {
+            column {
+                checkbox(true, "Locked", enabled = false) {}
+                button("Deploy", variant = ButtonVariant.Outlined, enabled = false) {}
+                textField(TextFieldState("ada"), label = "Email", enabled = false)
+            }
+        }
+        val locked = assertNotNull(t.find("Locked"))
+        assertEquals(Color.Red, t.render().style(locked.x, locked.y).fg)
+        assertEquals(Color.Red, t.render().style(0, locked.y).fg, "checkbox bracket")
+        val deploy = assertNotNull(t.find("Deploy"))
+        assertEquals(Color.Red, t.render().style(deploy.x, deploy.y).fg)
+        assertEquals(Color.Red, t.render().style(0, deploy.y).fg, "button bracket")
+        val email = assertNotNull(t.find("Email"))
+        assertEquals(Color.Red, t.render().style(email.x, email.y).fg)
+        assertEquals(Color.Red, t.render().style(0, email.y).fg, "field frame")
+    }
 
     // ---- checkbox -----------------------------------------------------------------------------------------
 

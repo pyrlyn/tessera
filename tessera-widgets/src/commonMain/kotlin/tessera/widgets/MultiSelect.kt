@@ -110,11 +110,11 @@ public class MultiSelectNode(
         val cw = contentBounds.width
         val focused = (isFocused || state.expanded) && isEnabled
         val labels = selected.map { options[it] }
-        val valueStyle = if (labels.isEmpty() || !isEnabled) t.muted else t.text
+        val valueStyle = if (!isEnabled) t.disabled else if (labels.isEmpty()) t.muted else t.text
         val arrow = if (state.expanded) g.triangleUp else g.triangleDown
         val arrowStyle = if (focused) t.accentStrong else t.muted
         val labelStyle = when {
-            !isEnabled -> t.muted
+            !isEnabled -> t.disabled
             focused -> t.title + t.accentStrong
             else -> t.title
         }
@@ -125,7 +125,7 @@ public class MultiSelectNode(
             val right = ox + cw
             if (label != null) x += canvas.text(x, oy, label, labelStyle, cw) + 1
             val bracket = when {
-                !isEnabled -> t.muted
+                !isEnabled -> t.disabled
                 focused -> t.accentStrong
                 else -> t.border
             }

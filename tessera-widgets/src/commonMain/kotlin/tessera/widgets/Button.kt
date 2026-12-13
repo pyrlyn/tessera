@@ -56,12 +56,12 @@ public class ButtonNode(
         val w = canvas.width
         val active = isFocused || isPressed
         val labelStyle: Style = when {
-            !isEnabled -> t.muted
+            !isEnabled -> t.disabled
             else -> t.intent(intent)
         }
         when (variant) {
             ButtonVariant.Filled -> {
-                val base = if (!isEnabled) t.muted + Style(reverse = true) else t.intentFilled(intent)
+                val base = if (!isEnabled) t.disabled + Style(reverse = true) else t.intentFilled(intent)
                 // Hover underlines the label; keyboard focus also marks the edges, like a focus ring.
                 val style = if ((active || isHovered) && isEnabled) base + Style(underline = true) else base
                 canvas.fill(canvas.bounds.copy(height = 1), " ", base)
@@ -73,7 +73,7 @@ public class ButtonNode(
                 }
             }
             ButtonVariant.Outlined -> {
-                val bracket = if (active && isEnabled) t.accentStrong else t.border
+                val bracket = if (!isEnabled) t.disabled else if (active) t.accentStrong else t.border
                 val text = if (active && isEnabled) labelStyle + Style(bold = true) else labelStyle
                 canvas.text(0, 0, "[", bracket)
                 canvas.text(w - 1, 0, "]", bracket)
@@ -91,7 +91,7 @@ public class ButtonNode(
                 canvas.text(x, 0, label, style, w - x)
             }
             ButtonVariant.Boxed -> {
-                val border = if (active && isEnabled) t.borderFocused else t.border
+                val border = if (!isEnabled) t.disabled else if (active) t.borderFocused else t.border
                 canvas.border(canvas.bounds, t.borderStyle, border)
                 val x = ((w - labelWidth) / 2).coerceAtLeast(1)
                 val text = if ((active || isHovered) && isEnabled) labelStyle + Style(bold = true) else labelStyle

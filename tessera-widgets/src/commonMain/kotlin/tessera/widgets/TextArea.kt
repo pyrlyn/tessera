@@ -159,7 +159,7 @@ public class TextAreaNode(
         canvas.border(Rect(ox, oy, cw, contentBounds.height), t.borderStyle, frame)
         if (label != null && cw >= 7) {
             canvas.text(ox + 2, oy, " ", frame)
-            val labelStyle = if (!isEnabled) t.muted else if (focused) t.title + t.accentStrong else t.title
+            val labelStyle = if (!isEnabled) t.disabled else if (focused) t.title + t.accentStrong else t.title
             val n = canvas.text(ox + 3, oy, label.truncateToWidth(cw - 7, g.ellipsis), labelStyle)
             canvas.text(ox + 3 + n, oy, " ", frame)
         }
@@ -181,7 +181,7 @@ public class TextAreaNode(
         if (state.isEmpty && placeholder.isNotEmpty()) {
             canvas.text(area.x, area.y, placeholder.truncateToWidth(ww, g.ellipsis), t.muted, ww)
         }
-        val style = if (isEnabled) t.text else t.muted
+        val style = if (isEnabled) t.text else t.disabled
         for (i in 0 until h) {
             val li = state.scrollY + i
             if (li >= lines.size) break
