@@ -80,7 +80,7 @@ public class SegmentedNode(
         val xs = starts(ws)
         val separator = t.borderStyle.vertical.ifEmpty { "|" }
         val sepStyle = when {
-            !isEnabled -> t.muted
+            !isEnabled -> t.disabled
             focused -> t.borderFocused
             else -> t.border
         }
@@ -92,8 +92,8 @@ public class SegmentedNode(
             if (i > 0) canvas.text(x - 1, oy, separator, sepStyle, right - x + 1)
             val on = i == selected
             val style = when {
-                !isEnabled && on -> t.muted + Style(reverse = true)
-                !isEnabled -> t.muted
+                !isEnabled && on -> t.disabled + Style(reverse = true)
+                !isEnabled -> t.disabled
                 on && focused -> t.selection + Style(bold = true)
                 on -> t.surface
                 i == hovered -> t.text + Style(bold = true)

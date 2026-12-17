@@ -258,7 +258,7 @@ public class TreeNode(
             val i = list.offset + r
             val row = flat.getOrNull(i) ?: break
             val isCursor = isEnabled && i == list.selected
-            CollectionRows.drawRow(c, r, w, rowLine(row, t), isCursor, isFocused, t, if (isEnabled) t.text else t.muted)
+            CollectionRows.drawRow(c, r, w, rowLine(row, t), isCursor, isFocused, t, if (isEnabled) t.text else t.disabled)
         }
         if (barVisible) CollectionRows.drawScrollbar(c, cb.width - 1, 0, cb.height, list.offset, flat.size, cb.height, isFocused, t)
     }

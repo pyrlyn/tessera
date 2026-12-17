@@ -33,6 +33,10 @@ public data class Glyphs(
     public val block: String,
     public val scrollTrack: String,
     public val scrollThumb: String,
+    /** Marks the start edge of a focused filled button: `› Deploy ‹`. */
+    public val focusStart: String = "›",
+    /** Marks the end edge of a focused filled button. */
+    public val focusEnd: String = "‹",
 ) {
     init {
         require(verticalEighths.size == 9 && horizontalEighths.size == 9) { "Eighths need 9 steps (0..8)" }
@@ -58,7 +62,7 @@ public data class Glyphs(
             verticalEighths = listOf(" ", ".", ".", "_", "_", "=", "=", "#", "#"),
             horizontalEighths = listOf(" ", " ", " ", " ", "#", "#", "#", "#", "#"),
             barFull = "=", barEmpty = "-", shadeLight = ".", shadeMedium = ":", block = "#",
-            scrollTrack = "|", scrollThumb = "#",
+            scrollTrack = "|", scrollThumb = "#", focusStart = ">", focusEnd = "<",
         )
     }
 }

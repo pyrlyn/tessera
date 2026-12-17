@@ -111,8 +111,8 @@ public class PaginationNode internal constructor(
             val style: Style = when (tk.kind) {
                 Kind.Gap -> t.muted
                 Kind.Page -> when {
-                    tk.target == page -> if (isEnabled) t.selection else t.muted + Style(reverse = true)
-                    !isEnabled -> t.muted
+                    tk.target == page -> if (isEnabled) t.selection else t.disabled + Style(reverse = true)
+                    !isEnabled -> t.disabled
                     hovered -> t.accent + Style(underline = true)
                     else -> t.text
                 }

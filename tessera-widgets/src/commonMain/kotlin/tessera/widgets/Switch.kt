@@ -41,7 +41,7 @@ public class SwitchNode(
         val width = contentBounds.width
         if (on) {
             // A filled pill with the knob on the right: ` ON ●`.
-            var style = if (isEnabled) t.intentFilled(Intent.Accent) else t.muted + Style(reverse = true)
+            var style = if (isEnabled) t.intentFilled(Intent.Accent) else t.disabled + Style(reverse = true)
             if (focused) style += Style(underline = true)
             canvas.fill(Rect(ox, oy, minOf(PILL, width), 1), " ", style)
             canvas.text(ox, oy, " ON ", style, width)
@@ -49,7 +49,7 @@ public class SwitchNode(
         } else {
             // An outlined pill with the knob on the left: `○ OFF`.
             val knob = when {
-                !isEnabled -> t.muted
+                !isEnabled -> t.disabled
                 focused -> t.accentStrong
                 else -> t.border
             }

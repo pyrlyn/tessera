@@ -8,8 +8,10 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import tessera.core.BorderStyle
+import tessera.core.Color
 import tessera.core.Glyphs
 import tessera.core.Position
+import tessera.core.Style
 import tessera.terminal.MouseAction
 import tessera.terminal.MouseButton
 import tessera.terminal.MouseEvent
@@ -22,6 +24,28 @@ class InputsTest {
     private val ascii = Theme.Default.copy(glyphs = Glyphs.Ascii, borderStyle = BorderStyle.Ascii)
 
     private fun UiTester.lines(): List<String> = text.lines()
+
+    @Test
+    fun disabledControlsUseTheDisabledRole() {
+        // A theme where "disabled" differs from "muted" and "border", so each role is visible on its own.
+        val theme = ascii.copy(disabled = Style.fg(Color.Red))
+        val t = UiTester(30, 6, theme) {
+            column {
+                checkbox(true, "Locked", enabled = false) {}
+                button("Deploy", variant = ButtonVariant.Outlined, enabled = false) {}
+                textField(TextFieldState("ada"), label = "Email", enabled = false)
+            }
+        }
+        val locked = assertNotNull(t.find("Locked"))
+        assertEquals(Color.Red, t.render().style(locked.x, locked.y).fg)
+        assertEquals(Color.Red, t.render().style(0, locked.y).fg, "checkbox bracket")
+        val deploy = assertNotNull(t.find("Deploy"))
+        assertEquals(Color.Red, t.render().style(deploy.x, deploy.y).fg)
+        assertEquals(Color.Red, t.render().style(0, deploy.y).fg, "button bracket")
+        val email = assertNotNull(t.find("Email"))
+        assertEquals(Color.Red, t.render().style(email.x, email.y).fg)
+        assertEquals(Color.Red, t.render().style(0, email.y).fg, "field frame")
+    }
 
     // ---- checkbox -----------------------------------------------------------------------------------------
 
@@ -40,6 +64,13 @@ class InputsTest {
         t.moveMouse(no.x, no.y)
         assertEquals(true, t.render().style(no.x, no.y).underline)
         assertEquals("No", t.lines()[1].trim()) // hover alone draws no focus marks
+    }
+
+    @Test
+    fun filledButtonFocusMarksFollowTheGlyphs() {
+        val t = UiTester(10, 1, ascii) { button("Go", variant = ButtonVariant.Filled) {} }
+        val line = t.lines()[0].trim()
+        assertTrue(line.startsWith(">") && line.endsWith("<") && "Go" in line, line)
     }
 
     @Test
@@ -89,6 +120,24 @@ class InputsTest {
         t.click("Green")
         assertEquals(1, sel)
         assertEquals("* Green", t.lines()[1].trimEnd())
+    }
+
+    @Test
+    fun focusedRadioOptionStaysVisibleWithoutColours() {
+        // Theme.Mono draws focus and selection both bold, so the focused option is underlined as well.
+        val styleOf = { focused: Boolean ->
+            val t = UiTester(20, 3, Theme.Mono) {
+                column(if (focused) Modifier else Modifier.focusable(false)) { radioGroup(listOf("Red", "Green"), 0, onSelect = {}) }
+            }
+            val red = assertNotNull(t.find("Red"))
+            t.render().style(red.x, red.y)
+        }
+        assertEquals(null, styleOf(false).underline)
+        assertEquals(true, styleOf(true).underline)
+        // With colours the accent tells them apart, and nothing is underlined.
+        val t = UiTester(20, 3) { radioGroup(listOf("Red", "Green"), 0, onSelect = {}) }
+        val red = assertNotNull(t.find("Red"))
+        assertEquals(Style(fg = Color.Magenta, bold = true), t.render().style(red.x, red.y))
     }
 
     @Test

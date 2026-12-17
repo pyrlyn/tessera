@@ -157,7 +157,7 @@ public class NumberFieldNode internal constructor(
         val error = hasError
         val frame = t.fieldFrame(focused, isEnabled, error)
         val labelStyle = when {
-            !isEnabled -> t.muted
+            !isEnabled -> t.disabled
             focused -> t.title + t.accentStrong
             else -> t.title
         }
@@ -183,7 +183,7 @@ public class NumberFieldNode internal constructor(
             canvas.text(p.plusX, y, "+", affordance(ctx, focused, value < max), 1)
         }
         val textStyle = when {
-            !isEnabled -> t.muted
+            !isEnabled -> t.disabled
             error -> t.danger
             else -> t.text
         }

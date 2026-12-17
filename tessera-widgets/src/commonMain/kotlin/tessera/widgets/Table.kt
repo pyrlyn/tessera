@@ -242,7 +242,7 @@ public class TableNode(
                 if (w <= 0) continue
                 val cell = cells.getOrNull(col) ?: continue
                 val shown = if (rowStyle != null) CollectionRows.highlight(cell, rowStyle) else cell
-                val base = if (isEnabled) t.text else t.muted
+                val base = if (isEnabled) t.text else t.disabled
                 drawCell(c, starts[col], y, minOf(w, rowWidth - starts[col]), shown, columns[col].align, base, t)
             }
         }

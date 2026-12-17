@@ -105,14 +105,15 @@ public class SelectNode(
         val focused = (isFocused || state.expanded) && isEnabled
         val v = value()
         val valueStyle = when {
-            v == null || !isEnabled -> t.muted
+            !isEnabled -> t.disabled
+            v == null -> t.muted
             else -> t.text
         }
         val shown = v ?: placeholderText(ctx)
         val arrow = if (state.expanded) g.triangleUp else g.triangleDown
         val arrowStyle = if (focused) t.accentStrong else t.muted
         val labelStyle = when {
-            !isEnabled -> t.muted
+            !isEnabled -> t.disabled
             focused -> t.title + t.accentStrong
             else -> t.title
         }
@@ -121,7 +122,7 @@ public class SelectNode(
             val right = ox + cw
             if (label != null) x += canvas.text(x, oy, label, labelStyle, cw) + 1
             val bracket = when {
-                !isEnabled -> t.muted
+                !isEnabled -> t.disabled
                 focused -> t.accentStrong
                 else -> t.border
             }

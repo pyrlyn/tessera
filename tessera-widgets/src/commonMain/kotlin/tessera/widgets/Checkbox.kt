@@ -20,9 +20,9 @@ import tessera.ui.UiContext
 
 // ---- helpers shared by the input controls ---------------------------------------------------------------
 
-/** Style of a control's label: muted when disabled, accented when focused, bold when hovered. */
+/** Style of a control's label: [Theme.disabled] when disabled, accented when focused, bold when hovered. */
 internal fun Theme.controlLabel(focused: Boolean, enabled: Boolean, hovered: Boolean = false): Style = when {
-    !enabled -> muted
+    !enabled -> disabled
     focused -> accentStrong
     hovered -> text + Style(bold = true)
     else -> text
@@ -30,7 +30,7 @@ internal fun Theme.controlLabel(focused: Boolean, enabled: Boolean, hovered: Boo
 
 /** Style of a field frame (border, brackets). */
 internal fun Theme.fieldFrame(focused: Boolean, enabled: Boolean, error: Boolean = false): Style = when {
-    !enabled -> border
+    !enabled -> disabled
     error -> danger
     focused -> borderFocused
     else -> border
@@ -102,11 +102,11 @@ public class CheckboxNode(
         val oy = contentBounds.y - bounds.y
         val focused = isFocused && isEnabled
         val bracket = when {
-            !isEnabled -> t.muted
+            !isEnabled -> t.disabled
             focused -> t.accentStrong
             else -> t.border
         }
-        val mark = if (isEnabled) t.accent + Style(bold = true) else t.muted
+        val mark = if (isEnabled) t.accent + Style(bold = true) else t.disabled
         canvas.text(ox, oy, "[", bracket)
         canvas.text(ox + 1, oy, if (checked) checkMark(t.glyphs) else " ", mark)
         canvas.text(ox + 2, oy, "]", bracket)

@@ -1,4 +1,4 @@
-// Convention for example apps: a native executable per target with `main` as entry point.
+// Convention for example apps: a native executable per target with `main` as entry point, and kotlin.test.
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
 }
@@ -13,6 +13,9 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":tessera-widgets"))
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
         }
     }
 }

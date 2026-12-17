@@ -52,12 +52,12 @@ public class CollapsibleHeaderNode(
         if (cw <= 0) return
         val focused = isFocused && isEnabled
         val triangleStyle = when {
-            !isEnabled -> t.muted
+            !isEnabled -> t.disabled
             focused -> t.selection
             else -> t.accent
         }
         val titleStyle = when {
-            !isEnabled -> t.muted
+            !isEnabled -> t.disabled
             focused -> t.selection
             isHovered -> t.title + Style(underline = true)
             else -> t.title

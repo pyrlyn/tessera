@@ -105,10 +105,10 @@ public class SliderNode(
         val (tx, tw) = track()
         if (tw > 0) {
             val pos = round(fraction(value) * (tw - 1)).toInt()
-            val filled = if (isEnabled) t.accent else t.muted
-            val empty = if (isEnabled) t.border else t.muted
+            val filled = if (isEnabled) t.accent else t.disabled
+            val empty = if (isEnabled) t.border else t.disabled
             val thumb = when {
-                !isEnabled -> t.muted
+                !isEnabled -> t.disabled
                 focused -> t.accentStrong
                 else -> t.accent + Style(bold = true)
             }
@@ -124,7 +124,7 @@ public class SliderNode(
             val s = text(value)
             val x = ox + cw - valueWidth + (valueWidth - s.displayWidth())
             val style = when {
-                !isEnabled -> t.muted
+                !isEnabled -> t.disabled
                 focused -> t.strong
                 else -> t.text
             }

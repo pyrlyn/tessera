@@ -21,6 +21,11 @@ public data class Theme(
     public val text: Style = Style.Default,
     /** Less important text: hints, labels, units, placeholders. */
     public val muted: Style = Style.fg(Color.BrightBlack),
+    /**
+     * Disabled controls: their labels, frames, marks and fills. It defaults to the same color as [muted]
+     * but is its own role, so a theme can tell "secondary" and "unavailable" apart.
+     */
+    public val disabled: Style = Style.fg(Color.BrightBlack),
     public val strong: Style = Style.Bold,
     public val accent: Style = Style.fg(Color.Magenta),
     public val accentStrong: Style = Style(fg = Color.Magenta, bold = true),
@@ -71,6 +76,7 @@ public data class Theme(
         public val Mono: Theme = Theme(
             text = Style.Default,
             muted = Style.Default,
+            disabled = Style.Default,
             strong = Style.Bold,
             accent = Style.Bold,
             accentStrong = Style(bold = true),

@@ -7,7 +7,7 @@ import tessera.ui.Ui
 import tessera.ui.testing.UiTester
 
 /**
- * One rendered state of a component, for example `Button` with `Variant=Filled, State=Focused`.
+ * One rendered state of a component, for example `Button` with `Style=Filled, State=Focused`.
  *
  * [variant] uses Figma's variant syntax (`Prop=Value, Prop=Value`) so the exported cells become a
  * component set with properties. [content] builds the control; [act] drives it into the state (focus,
@@ -25,7 +25,26 @@ class KitCell(
     val exact: Boolean,
     val act: UiTester.() -> Unit,
     val content: Ui.() -> Unit,
-)
+) {
+    /** The section of the Figma kit page the component sits in: Atoms, Molecules or Organisms. */
+    val level: String get() = KIT_LEVELS[component] ?: error("no kit level for $component")
+}
+
+/**
+ * The atomic-design section of each component on the Pyrlyn TUI Kit page. The kit groups components by
+ * size (atoms, molecules, organisms) rather than by the categories the uikit browser uses.
+ */
+val KIT_LEVELS: Map<String, String> = buildMap {
+    for (c in listOf(
+        "Divider", "Button", "Button intent", "Checkbox", "Switch", "Radio group", "Tag input", "Link",
+        "Progress bar", "Spinner", "Badge", "Gauge", "Bar chart", "Key hints", "Status bar", "Kbd",
+    )) put(c, "Atoms")
+    for (c in listOf(
+        "Box", "Text field", "Text area", "Select", "Slider", "Autocomplete", "Number field", "Multi-select",
+        "Segmented", "Date picker", "Tabs", "Breadcrumbs", "Pagination", "Collapsible", "Sparkline", "Stepper", "Toast",
+    )) put(c, "Molecules")
+    for (c in listOf("List", "Table", "Tree", "Log view", "Dialog", "Menu", "Menu bar", "Command palette")) put(c, "Organisms")
+}
 
 /** Collects [KitCell]s; [component] scopes the category, name and usage line of the cells inside it. */
 class KitBuilder {

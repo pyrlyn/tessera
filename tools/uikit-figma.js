@@ -5,10 +5,15 @@
 //   examples/uikit/.../uikit.kexe --kit-export=KIT_DIR
 //   node tools/uikit-figma.js KIT_DIR OUT_DIR      # writes OUT_DIR/00-setup.js, 01-….js, …, NN-light.js
 //
-// 00-setup.js creates (or clears) the "UI Kit" page, the "Tessera Terminal" color variables with a Dark
-// and a Light mode, the header and the color foundations. Every following script appends sections: one
-// component set per component, its variants laid out as a grid (columns = the State property, rows = the
-// other properties). Every cell color is bound to a variable, so switching the mode re-themes everything.
+// The output follows the structure of the Pyrlyn TUI Kit in Figma. 00-setup.js creates (or clears) the
+// "TUI UIkit" page and the variables: "TUI · Color" (terminal fg/bg and the 16 ANSI colors, Dark and Light
+// modes), "TUI · Themes" (the ui/ roles, aliases of those colors that match the Theme fields) and
+// "TUI · Grid" (cell and type metrics); then the header and the color foundations. Like the kit, the page is
+// split into Figma sections stacked top to bottom: Foundations, Atoms, Molecules, Organisms and Examples.
+// Every following script adds one component set per component to the section of its level (from the
+// export), its variants laid out as a grid (columns = the State property, rows = the other properties).
+// Every cell color is bound to a variable, so switching the mode re-themes everything. The last two scripts
+// add the interaction-state guide (Foundations) and a Light-mode preview (Examples).
 const fs = require('fs');
 const path = require('path');
 
@@ -27,7 +32,8 @@ const byName = new Map();
 for (const c of index) {
   let g = byName.get(c.component);
   if (!g) {
-    g = { category: c.category, component: c.component, usage: c.usage, about: c.about || '', cells: [] };
+    if (!c.level) throw new Error(`${c.component} has no level: re-export the kit with the current uikit`);
+    g = { level: c.level, category: c.category, component: c.component, usage: c.usage, about: c.about || '', cells: [] };
     byName.set(c.component, g);
     comps.push(g);
   }
@@ -51,22 +57,43 @@ const F = { R: { family: MONO, style: 'Regular' }, B: { family: MONO, style: 'Bo
   IR: { family: 'Inter', style: 'Regular' }, IM: { family: 'Inter', style: 'Medium' }, IS: { family: 'Inter', style: 'Semi Bold' }, IB: { family: 'Inter', style: 'Bold' } };
 for (const k of Object.keys(F)) { try { await figma.loadFontAsync(F[k]); } catch (e) { F[k] = k === 'I' ? F.R : k === 'BI' ? F.B : k.startsWith('I') ? { family: 'Inter', style: 'Regular' } : F.R; } }
 const DOC = { text: '#E6E8EF', muted: '#8A90A2', faint: '#3A4052', chip: '#161922' };
+// Names shared with the Pyrlyn TUI Kit.
+const PAGE = 'TUI UIkit', PALETTE = 'TUI · Color', THEMES = 'TUI · Themes', GRID = 'TUI · Grid';
 
 async function kitPage() {
-  let page = figma.root.children.find(p => p.name === 'UI Kit');
-  if (!page) { page = figma.createPage(); page.name = 'UI Kit'; }
+  let page = figma.root.children.find(p => p.name === PAGE);
+  if (!page) { page = figma.createPage(); page.name = PAGE; }
   await figma.setCurrentPageAsync(page);
   return page;
 }
-// Where the next section goes: below everything on the page. The last category heading tells which
-// category the page ends with.
-function pageEnd(page) {
-  const y = page.children.reduce((m, n) => Math.max(m, n.y + n.height), 0);
-  const cats = page.children.filter(n => n.name.startsWith('Category / ')).sort((a, b) => a.y - b.y);
-  return { y: y > 0 ? y + 96 : 0, cat: cats.length ? cats[cats.length - 1].name.slice(11) : '' };
+// The kit page's Figma sections, top to bottom; content starts at (SX, STOP) inside each.
+const LEVELS = ['Foundations', 'Atoms', 'Molecules', 'Organisms', 'Examples'];
+const SECTION_W = 3624, SX = 80, STOP = 96, SGAP = 240;
+function kitSection(page, name) {
+  let s = page.children.find(n => n.type === 'SECTION' && n.name === name);
+  if (!s) { s = figma.createSection(); s.name = name; s.fills = []; page.appendChild(s); s.resizeWithoutConstraints(SECTION_W, 400); }
+  return s;
+}
+// Where the next block goes in a section: below its content. The last category heading tells which
+// category the section ends with.
+function sectionEnd(s) {
+  const y = s.children.reduce((m, n) => Math.max(m, n.y + n.height), 0);
+  const cats = s.children.filter(n => n.name.startsWith('Category / ')).sort((a, b) => a.y - b.y);
+  return { y: y > 0 ? y + 96 : STOP, cat: cats.length ? cats[cats.length - 1].name.slice(11) : '' };
+}
+// Grows each section to its content and stacks the sections in LEVELS order.
+function layoutSections(page) {
+  let y = 0;
+  for (const name of LEVELS) {
+    const s = page.children.find(n => n.type === 'SECTION' && n.name === name); if (!s) continue;
+    const bottom = s.children.reduce((m, n) => Math.max(m, n.y + n.height), 0);
+    s.resizeWithoutConstraints(SECTION_W, Math.max(400, bottom + SX));
+    s.x = 0; s.y = y; y += s.height + SGAP;
+  }
+  return y;
 }
 async function kitVars() {
-  const col = (await figma.variables.getLocalVariableCollectionsAsync()).find(c => c.name === 'Tessera Terminal');
+  const col = (await figma.variables.getLocalVariableCollectionsAsync()).find(c => c.name === PALETTE);
   const m = {};
   for (const v of await figma.variables.getLocalVariablesAsync('COLOR')) if (v.variableCollectionId === col.id) m[v.name] = v;
   return { col, m };
@@ -145,9 +172,10 @@ const page = await kitPage();
 for (const n of [...page.children]) n.remove();
 page.backgrounds = [solid('#0B0C11')];
 
-// Color variables: terminal fg/bg, the 16 ANSI colors and semantic aliases, in a Dark and a Light mode.
-for (const c of await figma.variables.getLocalVariableCollectionsAsync()) if (c.name === 'Tessera Terminal') c.remove();
-const col = figma.variables.createVariableCollection('Tessera Terminal');
+// Color variables: terminal fg/bg and the 16 ANSI colors in a Dark and a Light mode (TUI · Color), the ui/
+// roles as aliases of them (TUI · Themes), and the grid metrics (TUI · Grid).
+for (const c of await figma.variables.getLocalVariableCollectionsAsync()) if ([PALETTE, THEMES, GRID].includes(c.name)) c.remove();
+const col = figma.variables.createVariableCollection(PALETTE);
 const dark = col.modes[0].modeId; col.renameMode(dark, 'Dark');
 // Plans without multiple modes keep only Dark.
 let light = null;
@@ -162,25 +190,33 @@ const mk = (name, d, l, desc) => {
 mk('terminal/fg', PAL.dark.fg, PAL.light.fg, 'Default foreground (SGR 39)');
 mk('terminal/bg', PAL.dark.bg, PAL.light.bg, 'Default background (SGR 49)');
 ANSI.forEach((n, i) => mk('ansi/' + n, PAL.dark.ansi[i], PAL.light.ansi[i], 'ANSI color ' + i));
-for (const [name, target, desc] of SEMANTIC) {
-  const v = figma.variables.createVariable('semantic/' + name, col, 'COLOR');
-  const a = figma.variables.createVariableAlias(made[target]);
-  v.setValueForMode(dark, a); if (light) v.setValueForMode(light, a); v.description = desc;
+const themes = figma.variables.createVariableCollection(THEMES);
+const system = themes.modes[0].modeId; themes.renameMode(system, 'system (ANSI-16)');
+for (const [name, target, desc] of ROLES) {
+  const v = figma.variables.createVariable(name, themes, 'COLOR');
+  v.setValueForMode(system, figma.variables.createVariableAlias(made[target])); v.description = desc;
+}
+const grid = figma.variables.createVariableCollection(GRID);
+const gridMode = grid.modes[0].modeId; grid.renameMode(gridMode, 'Value');
+for (const [name, value, desc] of GRID_VARS) {
+  const v = figma.variables.createVariable(name, grid, 'FLOAT');
+  v.setValueForMode(gridMode, value); v.description = desc;
 }
 
 // Header.
-const header = figma.createFrame(); header.name = 'Header'; header.fills = []; page.appendChild(header);
-const h1 = docText('Tessera — Terminal UI Kit', F.IB, 56, DOC.text); header.appendChild(h1);
+const found = kitSection(page, 'Foundations');
+const header = figma.createFrame(); header.name = 'Header'; header.fills = []; found.appendChild(header); header.x = SX; header.y = STOP;
+const h1 = docText('Pyrlyn TUI Kit', F.IB, 56, DOC.text); header.appendChild(h1);
 const sub = docText(SUBTITLE, F.IR, 18, DOC.muted, 1100); sub.y = 80; header.appendChild(sub);
 const meta = docText(META, F.IR, 14, DOC.muted, 1100); meta.y = sub.y + sub.height + 16; header.appendChild(meta);
 header.resize(1200, meta.y + meta.height);
 
 // Foundations: the palette in both modes.
-let y = header.height + 96;
-const ft = docText('Foundations', F.IB, 40, DOC.text); ft.y = y; page.appendChild(ft); y += 72;
-const pal = figma.createFrame(); pal.name = 'Color / Terminal palette'; pal.fills = []; pal.y = y; page.appendChild(pal);
+let y = header.y + header.height + 96;
+const ft = docText('Foundations', F.IB, 40, DOC.text); found.appendChild(ft); ft.x = SX; ft.y = y; y += 72;
+const pal = figma.createFrame(); pal.name = 'Color / Terminal palette'; pal.fills = []; found.appendChild(pal); pal.x = SX; pal.y = y;
 const pt = docText('Colors', F.IS, 24, DOC.text); pal.appendChild(pt);
-const pd = docText('Widgets only use the terminal\'s own palette (and reverse video), so a Tessera app follows the user\'s terminal theme. These variables model that palette; switch the "Tessera Terminal" mode to preview a light terminal.', F.IR, 14, DOC.muted, 1000);
+const pd = docText('Use ' + PALETTE + ' for the base terminal palette; switch its mode to preview a light terminal. ' + THEMES + ' maps the shared ui/ roles to ANSI colors. Widgets only use the terminal\'s own palette (and reverse video), so a Tessera app follows the user\'s terminal theme.', F.IR, 14, DOC.muted, 1000);
 pd.y = 40; pal.appendChild(pd);
 const names = ['terminal/fg', 'terminal/bg', ...ANSI.map(n => 'ansi/' + n)];
 const SW = 150, SH = 64;
@@ -206,25 +242,27 @@ sem.y = py; pal.appendChild(sem);
 const ty = docText('Type: ' + MONO + ' 14 / 18 — one cell is 8.4 × 18 px. Bold, dim (60 % opacity), italic, underline, strikethrough and reverse video come from the terminal\'s SGR attributes.', F.IR, 13, DOC.muted, 1400);
 ty.y = sem.y + sem.height + 8; pal.appendChild(ty);
 pal.resize(9 * (SW + 12), ty.y + ty.height);
-return { page: page.id, variables: Object.keys(made).length + SEMANTIC.length, modes: col.modes.map(m => m.name), end: pageEnd(page).y };
+return { page: page.id, variables: Object.keys(made).length + ROLES.length + GRID_VARS.length, modes: col.modes.map(m => m.name), end: layoutSections(page) };
 `;
 
 const SECTIONS = String.raw`
 const page = await kitPage();
 const V = await kitVars();
 const paint = makePainter(V);
-const end = pageEnd(page);
-let y = end.y;
-let lastCat = end.cat;
 const out = [];
 for (const comp of DATA) {
-  if (comp.category !== lastCat) {
-    const ct = docText(comp.category, F.IB, 40, DOC.text); ct.name = 'Category / ' + comp.category; ct.y = y + 40; page.appendChild(ct);
-    const line = figma.createRectangle(); line.name = 'rule'; line.resize(1400, 1); line.y = y + 104; line.fills = [solid(DOC.faint)]; page.appendChild(line);
-    y += 152; lastCat = comp.category;
+  // A re-run replaces the component wherever it was, then appends it to the section of its level.
+  for (const parent of [page, ...page.children.filter(n => n.type === 'SECTION')]) {
+    for (const n of parent.children.filter(n => n.name === 'Section / ' + comp.component)) n.remove();
   }
-  for (const n of page.children.filter(n => n.name === 'Section / ' + comp.component)) n.remove();
-  const sec = figma.createFrame(); sec.name = 'Section / ' + comp.component; sec.fills = []; sec.clipsContent = false; sec.y = y; page.appendChild(sec);
+  const level = kitSection(page, comp.level);
+  let { y, cat } = sectionEnd(level);
+  if (comp.category !== cat) {
+    const ct = docText(comp.category, F.IB, 40, DOC.text); ct.name = 'Category / ' + comp.category; level.appendChild(ct); ct.x = SX; ct.y = y;
+    const line = figma.createRectangle(); line.name = 'rule'; line.resize(1400, 1); level.appendChild(line); line.x = SX; line.y = y + 64; line.fills = [solid(DOC.faint)];
+    y += 112;
+  }
+  const sec = figma.createFrame(); sec.name = 'Section / ' + comp.component; sec.fills = []; sec.clipsContent = false; level.appendChild(sec); sec.x = SX; sec.y = y;
   const title = docText(comp.component, F.IS, 24, DOC.text); sec.appendChild(title);
   let top = 40;
   if (comp.about) { const ab = docText(comp.about, F.IR, 14, DOC.muted, 900); ab.y = top; sec.appendChild(ab); top += ab.height + 12; }
@@ -273,10 +311,35 @@ for (const comp of DATA) {
   rowLabels.forEach((t, i) => { sec.appendChild(t); t.x = 0; t.y = set.y + rowY[i] + CP + (LH - t.height) / 2; });
   colVals.forEach((v, i) => { const t = docText(v, F.IM, 13, DOC.muted); sec.appendChild(t); t.x = set.x + colX[i]; t.y = top; });
   sec.resize(Math.max(set.x + set.width, title.width, chip.width), set.y + set.height);
-  y += sec.height + 96;
-  out.push({ component: comp.component, set: set.id, variants: comps.length });
+  out.push({ level: comp.level, component: comp.component, set: set.id, variants: comps.length });
 }
-return { end: y, sections: out };
+return { end: layoutSections(page), sections: out };
+`;
+
+// The interaction-state guide of the kit: how focus, disabled, selected and error look, and the borders.
+const STATES = String.raw`
+const page = await kitPage();
+const found = kitSection(page, 'Foundations');
+for (const n of found.children.filter(n => n.name === 'Foundations / State guide')) n.remove();
+const sec = figma.createFrame(); sec.name = 'Foundations / State guide'; sec.cornerRadius = 16;
+sec.fills = [solid('#11131A')]; found.appendChild(sec); sec.x = SX; sec.y = sectionEnd(found).y;
+const title = docText('Interaction states', F.IS, 24, DOC.text); title.x = 40; title.y = 36; sec.appendChild(title);
+const sets = page.findAll(n => n.type === 'COMPONENT_SET');
+let placed = 0, bottom = 190;
+STATE_GUIDE.forEach(([name, about, setName, variant], i) => {
+  const x = 40 + i * 366;
+  const h = docText(name, F.IS, 18, DOC.text); h.x = x; h.y = 111; sec.appendChild(h);
+  const d = docText(about, F.IR, 14, DOC.muted); d.x = x; d.y = 144; sec.appendChild(d);
+  const set = sets.find(s => s.name === setName); if (!set) return;
+  const c = set.children.find(n => n.name === variant); if (!c) return;
+  const inst = c.createInstance(); inst.x = x; inst.y = 190; sec.appendChild(inst);
+  bottom = Math.max(bottom, inst.y + inst.height); placed++;
+});
+const bh = docText('Borders', F.IS, 18, DOC.text); bh.x = 40; bh.y = bottom + 43; sec.appendChild(bh);
+const bl = docText(BORDERS, F.R, 20, DOC.text); bl.x = 40; bl.y = bh.y + 48; sec.appendChild(bl);
+sec.resize(1560, bl.y + bl.height + 64);
+layoutSections(page);
+return { placed, id: sec.id };
 `;
 
 // Last script: a few components placed in the Light mode, to show the re-theming.
@@ -286,13 +349,13 @@ const V = await kitVars();
 const lightMode = V.col.modes.find(m => m.name === 'Light');
 if (!lightMode) return { skipped: 'no Light mode (the plan allows one mode per collection)' };
 const light = lightMode.modeId;
-for (const n of page.children.filter(n => n.name === 'Theme / Light preview')) n.remove();
-const y = pageEnd(page).y;
-const sec = figma.createFrame(); sec.name = 'Theme / Light preview'; sec.y = y + 40; sec.cornerRadius = 16; page.appendChild(sec);
+const examples = kitSection(page, 'Examples');
+for (const n of examples.children.filter(n => n.name === 'Theme / Light preview')) n.remove();
+const sec = figma.createFrame(); sec.name = 'Theme / Light preview'; sec.cornerRadius = 16; examples.appendChild(sec); sec.x = SX; sec.y = sectionEnd(examples).y;
 sec.fills = [figma.variables.setBoundVariableForPaint({ type: 'SOLID', color: { r: 1, g: 1, b: 1 } }, 'color', V.m['terminal/bg'])];
 sec.setExplicitVariableModeForCollection(V.col, light);
 const title = docText('Light terminal preview', F.IS, 24, '#1E2230'); title.x = 32; title.y = 28; sec.appendChild(title);
-const note = docText('The same components with the "Tessera Terminal" collection set to Light.', F.IR, 14, '#565D70', 900); note.x = 32; note.y = 64; sec.appendChild(note);
+const note = docText('The same components with the "' + PALETTE + '" collection set to Light.', F.IR, 14, '#565D70', 900); note.x = 32; note.y = 64; sec.appendChild(note);
 const sets = page.findAll(n => n.type === 'COMPONENT_SET');
 let x = 32, rowY = 112, rowH = 0, placed = 0;
 for (const [setName, variant] of PICKS) {
@@ -304,6 +367,7 @@ for (const [setName, variant] of PICKS) {
   x += inst.width + 24; rowH = Math.max(rowH, inst.height); placed++;
 }
 sec.resize(1464, rowY + rowH + 32);
+layoutSections(page);
 return { placed, id: sec.id };
 `;
 
@@ -311,6 +375,7 @@ const PAL = {
   dark: { fg: '#C5CAD8', bg: '#0D0F15', ansi: ['#1E2230', '#F87171', '#4ADE9A', '#F6C35B', '#6F9CF9', '#9B8CFF', '#67D3F5', '#9AA1B5', '#565D70', '#FCA5A5', '#86EFBF', '#FCD98B', '#A3BFFF', '#C4B9FF', '#A5E6FA', '#EDEFF5'] },
   light: { fg: '#262A36', bg: '#FBFBFD', ansi: ['#1E2230', '#D33A3A', '#1A8F5A', '#A86A12', '#2F6FE0', '#6E4FD8', '#0F7F9A', '#D5D9E2', '#7A8094', '#E05252', '#25A86B', '#C27F1A', '#4C86EB', '#8468E6', '#1B95B3', '#EEF0F5'] },
 };
+// The short alias list printed under the palette.
 const SEMANTIC = [
   ['accent', 'ansi/magenta', 'Focus, selection and primary actions'],
   ['muted', 'ansi/bright-black', 'Secondary text, borders, placeholders'],
@@ -320,24 +385,58 @@ const SEMANTIC = [
   ['danger', 'ansi/red', 'Danger intent and validation errors'],
   ['on-accent', 'ansi/black', 'Text on accent fills'],
 ];
-const SUBTITLE = 'Every control of the Tessera Kotlin/Native library in each of its states, rendered by the library itself (uikit --kit-export) and drawn here cell by cell on the terminal grid.';
-const META = 'Components: variants follow the widget parameters (Variant, Intent, State …). Colors are bound to the "Tessera Terminal" variables — Dark and Light modes. Font: JetBrains Mono 14/18.';
+// The ui/ roles of TUI · Themes and the Theme fields they stand for.
+const ROLES = [
+  ['ui/surface', 'terminal/bg', 'Terminal background behind every widget'],
+  ['ui/foreground', 'terminal/fg', 'Theme.text: normal text'],
+  ['ui/accent', 'ansi/magenta', 'Theme.accent: links, the active tab, primary actions'],
+  ['ui/focus', 'ansi/magenta', 'Theme.accentStrong and Theme.borderFocused: the focused control'],
+  ['ui/selected', 'ansi/magenta', 'Theme.selection and Theme.selectionInactive: the cursor row'],
+  ['ui/disabled', 'ansi/bright-black', 'Theme.disabled: labels, frames and fills of disabled controls'],
+  ['ui/border', 'ansi/bright-black', 'Theme.border: box and field borders'],
+  ['ui/info', 'ansi/cyan', 'Theme.info: Intent.Info'],
+  ['ui/success', 'ansi/green', 'Theme.success: Intent.Success'],
+  ['ui/warning', 'ansi/yellow', 'Theme.warning: Intent.Warning'],
+  ['ui/error', 'ansi/red', 'Theme.danger: Intent.Danger and validation errors'],
+  ['ui/on-accent', 'ansi/black', 'Theme.onAccent: text on accent and intent fills'],
+];
+const GRID_VARS = [
+  ['cell/width', 8.4, 'Width of one terminal cell in px'],
+  ['cell/height', 18, 'Height of one terminal cell (line height) in px'],
+  ['type/size', 14, 'JetBrains Mono font size in px'],
+  ['type/dim-opacity', 0.6, 'Opacity that renders the SGR dim attribute'],
+  ['columns/compact', 60, 'A narrow terminal'],
+  ['columns/standard', 80, 'The classic terminal width'],
+  ['columns/wide', 140, 'A wide terminal'],
+];
+const STATE_GUIDE = [
+  ['Focus', 'Edge marks and accent', 'Button', 'Style=Filled, State=Focused'],
+  ['Disabled', 'Muted label or fill', 'Button', 'Style=Filled, State=Disabled'],
+  ['Selected', 'Row marker and accent', 'List', 'State=Default'],
+  ['Error', 'Border and message', 'Text field', 'Style=Boxed, State=Error'],
+];
+const BORDERS = '╭─╮  Rounded      ┌─┐  Single      ╔═╗  Double      ┏━┓  Heavy      +-+  ASCII';
+const SUBTITLE = 'Terminal components for Pyrlyn applications: every control of the Tessera Kotlin/Native library in each of its states, rendered by the library itself (uikit --kit-export) and drawn cell by cell on the terminal grid.';
+const META = 'JetBrains Mono 14/18    ·    8.4 × 18 px per cell    ·    Unicode / ASCII    ·    Dark / Light';
 const PICKS = [
-  ['Button', 'Variant=Filled, State=Default'], ['Button', 'Variant=Outlined, State=Focused'], ['Button', 'Variant=Boxed, State=Default'],
+  ['Button', 'Style=Filled, State=Default'], ['Button', 'Style=Outlined, State=Focused'], ['Button', 'Style=Boxed, State=Default'],
   ['Checkbox', 'Checked=On, State=Focused'], ['Switch', 'On=On, State=Default'], ['Radio group', 'Layout=Horizontal, State=Focused'],
   ['Text field', 'Style=Boxed, State=Focused'], ['Text field', 'Style=Boxed, State=Error'], ['Select', 'Style=Boxed, State=Open'],
   ['Autocomplete', 'Style=Boxed, State=Open'], ['Segmented', 'State=Focused'], ['Date picker', 'State=Focused'],
-  ['Table', 'State=Focused'], ['Tabs', 'State=Focused'], ['Progress bar', 'Style=Smooth, Intent=Accent'],
-  ['Badge', 'Variant=Filled, Intent=Success'], ['Toast', 'Intent=Success'], ['Dialog', 'Type=Confirm'],
+  ['Table', 'State=Focused'], ['Tabs', 'State=Focused'], ['Progress bar', 'Style=Smooth, Tone=Accent'],
+  ['Badge', 'Style=Filled, Tone=Success'], ['Toast', 'Tone=Success'], ['Dialog', 'Type=Confirm'],
 ];
 
 for (const [name, variant] of PICKS) {
   if (!index.some(c => c.component === name && c.variant === variant)) throw new Error(`light preview pick not in the kit: ${name} / ${variant}`);
 }
+for (const [, , name, variant] of STATE_GUIDE) {
+  if (!index.some(c => c.component === name && c.variant === variant)) throw new Error(`state guide pick not in the kit: ${name} / ${variant}`);
+}
 
 fs.mkdirSync(outDir, { recursive: true });
 for (const f of fs.readdirSync(outDir)) if (/^\d\d-.*\.js$/.test(f)) fs.unlinkSync(path.join(outDir, f));
-const consts = `const PAL = ${JSON.stringify(PAL)};\nconst SEMANTIC = ${JSON.stringify(SEMANTIC)};\nconst SUBTITLE = ${JSON.stringify(SUBTITLE)};\nconst META = ${JSON.stringify(META)};\n`;
+const consts = `const PAL = ${JSON.stringify(PAL)};\nconst SEMANTIC = ${JSON.stringify(SEMANTIC)};\nconst ROLES = ${JSON.stringify(ROLES)};\nconst GRID_VARS = ${JSON.stringify(GRID_VARS)};\nconst SUBTITLE = ${JSON.stringify(SUBTITLE)};\nconst META = ${JSON.stringify(META)};\n`;
 const files = [];
 const write = (name, code) => {
   if (code.length > LIMIT) throw new Error(`${name} is ${code.length} characters`);
@@ -366,5 +465,7 @@ for (const c of comps) {
   batch.push(c);
 }
 flush();
+write(`${String(n).padStart(2, '0')}-states.js`, `const STATE_GUIDE = ${JSON.stringify(STATE_GUIDE)};\nconst BORDERS = ${JSON.stringify(BORDERS)};\n` + PRELUDE + STATES);
+n++;
 write(`${String(n).padStart(2, '0')}-light.js`, `const PICKS = ${JSON.stringify(PICKS)};\n` + PRELUDE + LIGHT);
 for (const [f, len] of files) console.log(f, len);

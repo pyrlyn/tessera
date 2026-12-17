@@ -18,7 +18,8 @@ import tessera.widgets.tagInput
 
 private val CITIES = listOf("Amsterdam", "Berlin", "Bern", "Lisbon", "Madrid", "Uberlingen")
 private val REGIONS = listOf("eu-west-1", "eu-central-1", "us-east-1", "ap-south-1")
-private val COMMANDS = listOf(
+/** The commands of the Command palette cells and of the keyboard flow. */
+val COMMANDS = listOf(
     Command("Save", "^S", "File"), Command("Save as…", null, "File"), Command("Open recent", "^R", "File"),
     Command("Toggle sidebar", "^B", "View"), Command("Search in files", "⇧^F", "Edit"), Command("Settings", "^,"),
 )

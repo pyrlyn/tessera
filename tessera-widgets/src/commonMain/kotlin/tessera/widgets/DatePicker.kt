@@ -51,12 +51,12 @@ public class DatePickerNode(
         val focused = isFocused && isEnabled
         // Header: ← November 2026 →
         val arrowStyle = when {
-            !isEnabled -> t.muted
+            !isEnabled -> t.disabled
             focused -> t.accentStrong
             else -> t.muted
         }
         val titleStyle = when {
-            !isEnabled -> t.muted
+            !isEnabled -> t.disabled
             focused -> t.title + t.accentStrong
             else -> t.title
         }
@@ -84,8 +84,8 @@ public class DatePickerNode(
             val selected = d == date.day
             val isToday = today != null && today.year == date.year && today.month == date.month && today.day == d
             var style = when {
-                !isEnabled && selected -> t.muted + Style(reverse = true)
-                !isEnabled -> t.muted
+                !isEnabled && selected -> t.disabled + Style(reverse = true)
+                !isEnabled -> t.disabled
                 selected && focused -> t.selection
                 selected -> t.selectionInactive
                 isToday -> t.accent
