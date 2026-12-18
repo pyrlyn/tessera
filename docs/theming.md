@@ -1,3 +1,10 @@
+---
+title: Theming
+tags:
+  - tessera
+  - guide
+---
+
 # Theming
 
 ## The default look
@@ -186,7 +193,7 @@ theme is adapted with `Theme.forCapabilities(capabilities, AppConfig.theme)`:
   drawn with `+-|`, check marks become `v`, bullets `*`, arrows `^v<>`, bars `#` and `=`.
 
 In snapshot mode `--mono` and `--ascii` apply the same adaptations, so both fallbacks are easy to check
-(see [Testing](testing.md#snapshot-cli)). Two things stay your responsibility:
+(see [[testing#Snapshot CLI|Testing]]). Two things stay your responsibility:
 
 - Draw symbols through `theme.glyphs` rather than literal `✓` or `●`, so they have an ASCII form.
 - Don't pass `border = BorderStyle.Single` (or another fixed style) to `box` unless you mean it; the
