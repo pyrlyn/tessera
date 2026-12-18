@@ -9,3 +9,7 @@ local.properties
 *.iml
 .vscode/
 .DS_Store
+
+# Obsidian (the vault settings in .obsidian/app.json are tracked)
+.obsidian/workspace*.json
+.obsidian/cache

@@ -1,3 +1,10 @@
+---
+title: Concepts
+tags:
+  - tessera
+  - guide
+---
+
 # Concepts
 
 ## The frame cycle
@@ -158,13 +165,13 @@ Inside the content function and any `fun Ui.something()` you can use:
 
 | Member                                     | Purpose                                                       |
 |--------------------------------------------|---------------------------------------------------------------|
-| `column`, `row`, `box`, `stack`, `center`, `spacer`, `scroll`, `overlay` | Containers, see [Layout](layout.md) |
+| `column`, `row`, `box`, `stack`, `center`, `spacer`, `scroll`, `overlay` | Containers, see [[layout\|Layout]] |
 | `text`, `draw`                             | Styled text and free-form drawing                              |
-| `add(node, modifier) { … }`                | Adds a custom node, see [Custom widgets](custom-widgets.md)     |
+| `add(node, modifier) { … }`                | Adds a custom node, see [[custom-widgets\|Custom widgets]]     |
 | `remember`, `rememberKeyed`                | State between frames                                           |
-| `onKey(key, description) { … }`            | Key bindings, see [Input](input.md)                             |
+| `onKey(key, description) { … }`            | Key bindings, see [[input\|Input]]                             |
 | `every`, `ticker`, `requestFrame`, `time`  | Timers and the UI clock                                        |
-| `theme`                                    | Styles and glyphs, see [Theming](theming.md)                    |
+| `theme`                                    | Styles and glyphs, see [[theming\|Theming]]                    |
 | `screen`                                   | The screen size                                                |
 | `focusedKey`, `isFocused(key)`, `requestFocus(key)` | Focus                                                 |
 | `hints`                                    | Key hints of the focused node (as of the last frame)            |
