@@ -52,7 +52,7 @@ jobs:
           linkDebugTestMacosArm64
           linkDebugExecutableMacosX64
       - name: Real terminal check
-        run: python3 tools/pty_smoke.py
+        run: python3 tools/pty_smoke.py examples/hello/build/bin/macosX64/debugExecutable/hello.kexe
       - name: Win32 mode guard tests on macOS
         run: |
           src=tessera-terminal/src
