@@ -4,7 +4,7 @@ plugins {
 }
 
 kotlin {
-    listOf(macosArm64(), macosX64(), linuxX64(), linuxArm64()).forEach { target ->
+    listOf(macosArm64(), macosX64(), linuxX64(), linuxArm64(), mingwX64()).forEach { target ->
         target.binaries.executable {
             entryPoint = "main"
         }

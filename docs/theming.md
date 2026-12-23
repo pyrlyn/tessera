@@ -184,6 +184,10 @@ At startup Tessera reads the environment to find out what the terminal can show:
 | `TESSERA_COLOR` | Overrides the color detection, `NO_COLOR` included: `none` (or `0`, `mono`), `16` (or `ansi`), `256`, `truecolor` (or `24bit`, `rgb`) |
 | `TESSERA_UNICODE` | Overrides the symbol detection: `1`/`true`/`yes` or `0`/`false`/`no` |
 
+Windows normally sets none of the `TERM`, `COLORTERM` and locale variables, so the defaults differ there:
+Unicode symbols whatever the locale says, and 24-bit color when `TERM` and `COLORTERM` are both missing. The
+other variables work the same.
+
 The result is a `Capabilities(colorDepth, unicode)` value (`Capabilities.fromEnvironment()`), and the
 theme is adapted with `Theme.forCapabilities(capabilities, AppConfig.theme)`:
 

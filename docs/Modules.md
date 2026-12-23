@@ -63,16 +63,26 @@ output.
   `HeadlessTerminal`, an in-memory `Terminal`.
 - [Platform.kt](../tessera-terminal/src/commonMain/kotlin/tessera/terminal/Platform.kt): the `expect`
   functions `systemTerminal()`, `getEnv` and `writeTextFile`; their `actual` side is in
-  [Platform.posix.kt](../tessera-terminal/src/posixMain/kotlin/tessera/terminal/Platform.posix.kt).
+  [Platform.posix.kt](../tessera-terminal/src/posixMain/kotlin/tessera/terminal/Platform.posix.kt) and
+  [Platform.windows.kt](../tessera-terminal/src/mingwX64Main/kotlin/tessera/terminal/Platform.windows.kt).
 - [PosixTerminal.kt](../tessera-terminal/src/posixMain/kotlin/tessera/terminal/PosixTerminal.kt):
-  `PosixTerminal`, the backend `systemTerminal()` returns.
+  `PosixTerminal`, the backend `systemTerminal()` returns on macOS and Linux.
+- [WindowsTerminal.kt](../tessera-terminal/src/mingwX64Main/kotlin/tessera/terminal/WindowsTerminal.kt):
+  `WindowsTerminal`, the backend `systemTerminal()` returns on Windows, and the Windows capability defaults.
 - [tty.def](../tessera-terminal/src/nativeInterop/cinterop/tty.def): the cinterop definition with the C
   helpers for termios, signals and `poll`, bound as package `tessera.terminal.tty`.
+- [win_console.def](../tessera-terminal/src/nativeInterop/cinterop/win_console.def): the cinterop definition
+  for the C sources in [nativeInterop/windows](../tessera-terminal/src/nativeInterop/windows), bound as package
+  `tessera.terminal.win`: `win_console_modes` saves and restores the console modes, `win_console_terminal`
+  reads, writes and waits, `win_console_text` turns key records into UTF-8.
 
 Depends on: `tessera-core`. Tests:
 [InputDecoderTest.kt](../tessera-terminal/src/commonTest/kotlin/tessera/terminal/InputDecoderTest.kt),
-[KeyBindingTest.kt](../tessera-terminal/src/commonTest/kotlin/tessera/terminal/KeyBindingTest.kt) and
-[PosixPlatformTest.kt](../tessera-terminal/src/posixTest/kotlin/tessera/terminal/PosixPlatformTest.kt).
+[KeyBindingTest.kt](../tessera-terminal/src/commonTest/kotlin/tessera/terminal/KeyBindingTest.kt),
+[PosixPlatformTest.kt](../tessera-terminal/src/posixTest/kotlin/tessera/terminal/PosixPlatformTest.kt),
+[WindowsPlatformTest.kt](../tessera-terminal/src/mingwX64Test/kotlin/tessera/terminal/WindowsPlatformTest.kt),
+[WindowsTerminalTest.kt](../tessera-terminal/src/mingwX64Test/kotlin/tessera/terminal/WindowsTerminalTest.kt) and
+the C tests in [nativeTest/c](../tessera-terminal/src/nativeTest/c).
 
 ## tessera-ui
 

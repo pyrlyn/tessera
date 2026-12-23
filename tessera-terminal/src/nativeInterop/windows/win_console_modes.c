@@ -33,8 +33,13 @@ static int set_mode(void *context, uintptr_t value, uint32_t mode)
 }
 
 static const struct tessera_mode_ops win_ops = { NULL, capture_mode, set_mode };
+/* Older MinGW headers lack this one. A line feed only moves down, and the last column does not scroll. */
+#ifndef DISABLE_NEWLINE_AUTO_RETURN
+#define DISABLE_NEWLINE_AUTO_RETURN 0x0008
+#endif
 static const struct tessera_mode_policy vt_policy = {
-    .set_bits = { ENABLE_VIRTUAL_TERMINAL_INPUT, ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING },
+    .set_bits = { ENABLE_VIRTUAL_TERMINAL_INPUT | ENABLE_WINDOW_INPUT,
+                  ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING | DISABLE_NEWLINE_AUTO_RETURN },
     .clear_bits = { ENABLE_PROCESSED_INPUT | ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT, 0 }
 };
 

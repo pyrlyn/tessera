@@ -14,9 +14,9 @@ the terminal. [[concepts|Concepts]] explains the model and [[architecture|Archit
 
 ## Who it is for
 
-Developers who write full-screen terminal apps in Kotlin and want them compiled to native macOS or Linux
-binaries. The library targets `macosArm64`, `macosX64`, `linuxX64` and `linuxArm64`; there is no JVM or
-Windows target.
+Developers who write full-screen terminal apps in Kotlin and want them compiled to native macOS, Linux
+or Windows binaries. The library targets `macosArm64`, `macosX64`, `linuxX64`, `linuxArm64` and `mingwX64`;
+there is no JVM target.
 
 ## What is in the repository
 
@@ -36,14 +36,14 @@ Windows target.
   build (see the README and [[getting-started|Getting started]]).
 - The widget set listed in [[widgets|Widgets]] is implemented, with tests in `tessera-widgets` and in
   `examples/uikit`.
-- Apps run in a real terminal through the POSIX backend, or headlessly: `UiTester` for tests and the
+- Apps run in a real terminal through the POSIX or the Windows backend, or headlessly: `UiTester` for tests and the
   snapshot flags of every app that passes its arguments to `runApp`. See [[testing|Testing]].
 
 ## Dependencies and related projects
 
 The library modules depend only on each other and on the Kotlin standard library; `kotlin.test` is the
-only test dependency. The terminal backend calls POSIX functions through a small cinterop definition and
-needs no third-party native library.
+only test dependency. The terminal backends call POSIX and Win32 functions through small cinterop
+definitions and need no third-party native library.
 
 `examples/uikit` renders every widget in each of its states and exports them for the Pyrlyn TUI Kit, a
 Figma file. Its tests check the widgets against that kit, and [[theming#Design kit roles|Theming]] maps the

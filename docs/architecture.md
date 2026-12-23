@@ -14,7 +14,7 @@ tessera-widgets   button, list, table, dialog, … (all built on the public tess
       │
 tessera-ui        Node tree, Ui DSL, layout, focus, input routing, runApp, UiTester
       │
-tessera-terminal  Terminal interface, POSIX backend, input decoder, frame renderer, capabilities
+tessera-terminal  Terminal interface, POSIX and Windows backends, input decoder, frame renderer, capabilities
       │
 tessera-core      Cell buffer, Canvas, Style/Color, text width, glyphs, exporters (text, ANSI, JSON, SVG)
 ```
@@ -23,10 +23,11 @@ Each module depends on the one below it with `api`, so depending on `tessera-wid
 You can stop at any level: `tessera-core` alone renders buffers to strings or SVG, and `tessera-core` plus
 `tessera-terminal` is enough for a program that draws its own frames (see [below](#using-the-lower-layers)).
 
-Everything is Kotlin/Native for macOS and Linux (`macosArm64`, `macosX64`, `linuxX64`, `linuxArm64`). The
-only platform code is the POSIX terminal backend: a small C file (cinterop `tty.def`) for termios, signals
-and `poll`, whose bindings use only ints and byte pointers so they work in the shared `posixMain` source
-set. The rest is common Kotlin.
+Everything is Kotlin/Native for macOS, Linux and Windows (`macosArm64`, `macosX64`, `linuxX64`, `linuxArm64`,
+`mingwX64`). The only platform code is the terminal backend. For macOS and Linux it is a small C file
+(cinterop `tty.def`) for termios, signals and `poll`, whose bindings use only ints and byte pointers so they
+work in the shared `posixMain` source set. For Windows it is a few C files for the console API (cinterop
+`win_console.def`). The rest is common Kotlin.
 
 ## Output: from state to terminal
 
@@ -79,7 +80,8 @@ stdin bytes ──InputDecoder──▶ Event ──quit/suspend keys?──▶ 
   mouse reports and bracketed paste. Overlong or malformed sequences are skipped. A lone ESC is ambiguous
   (the Escape key, or the start of a sequence); the backend waits 30 ms for more bytes and then calls
   `flushTimeout()`, which reports it as Escape.
-- **Signals become events.** The terminal size change (SIGWINCH) arrives as a `ResizeEvent`.
+- **Signals become events.** The terminal size change (SIGWINCH, on Windows a new window size) arrives as a
+  `ResizeEvent`.
 - **Routing.** `runApp` handles quit keys itself, and the suspend key when the UI leaves it unhandled. Everything else goes to
   `UiRuntime.dispatch`: keys and pastes start at the focused node, mouse events at the deepest node under
   the pointer (overlays first). Each node's handler runs, then the `onKey` bindings of that container, then
@@ -88,8 +90,8 @@ stdin bytes ──InputDecoder──▶ Event ──quit/suspend keys?──▶ 
 
 ## The terminal backend
 
-`systemTerminal()` returns a `PosixTerminal` for the process' terminal. `start(options)` and `stop()`
-bracket its use:
+`systemTerminal()` returns a `PosixTerminal` for the process' terminal on macOS and Linux. Windows has its
+own backend, described [[#The Windows backend|below]]. `start(options)` and `stop()` bracket its use:
 
 | On start | Undone on stop |
 |----------|----------------|
@@ -119,13 +121,35 @@ the original terminal settings and stops the process. After `fg` (SIGCONT) the b
 its modes again and sends a `ResizeEvent`, which makes the app repaint everything. A stop from outside
 (SIGSTOP) is detected the same way.
 
-**Capabilities.** `terminal.capabilities` comes from `Capabilities.fromEnvironment()` (see
+**Capabilities.** `terminal.capabilities` comes from `Capabilities.fromEnvironment()`, with other defaults
+on Windows (see
 [[theming#Terminal capabilities|Theming]]): the color depth used by the renderer, Unicode support used
 by the theme, and whether to send synchronized-output markers.
 
 `HeadlessTerminal(width, height)` implements the same interface in memory: queue events with `send`,
 read what the app wrote with `output`. Pass it as `AppConfig(terminal = …)` to run a complete app,
 including its main loop, without a terminal.
+
+### The Windows backend
+
+On `mingwX64`, `systemTerminal()` returns a `WindowsTerminal`. It switches the console to virtual-terminal
+mode, so the same escape sequences, `InputDecoder` and `FrameRenderer` are used as on the other systems. The
+table above holds, with these differences:
+
+| macOS and Linux | Windows |
+|-----------------|---------|
+| termios raw mode | Console modes: VT input and output on; line input, echo and Ctrl+C processing off. |
+| Bytes through `read` and `write` | Key records with `ReadConsoleInputW` and text with `WriteConsoleW`: UTF-16 on both sides, so the console code pages do not matter and are not changed |
+| SIGWINCH | The visible window is compared with the last known size whenever the console reports something; without the alternate screen also every 250 ms |
+| SIGTERM, SIGHUP, SIGINT | Ctrl+Break, closing the window, logging off and shutting down. After a close, Windows ends the process within about five seconds, finished or not |
+| A repeated signal ends a hung app | A repeated Ctrl+Break does |
+| Suspend and resume | Not available: Windows has no job control, so the suspend key does nothing |
+
+How the console modes are saved and restored is in [[windows-console-modes|Windows console modes]].
+
+Stdin and stdout must both be a console. The MSYS2 and Cygwin windows (mintty) connect programs through
+pipes; there an app has to be started with `winpty`. Ending the process from the Task Manager gives it no
+chance to restore anything.
 
 ## Using the lower layers
 

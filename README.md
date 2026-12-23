@@ -65,7 +65,7 @@ fun main(args: Array<String>) = runApp(args, AppConfig(title = "Greeter", mouse 
 | `tessera-widgets`  | `tessera.widgets`  | All widgets                                                                                 |
 
 Each module depends on the one above it with `api`, so depending on `tessera-widgets` gives you everything.
-The library targets `macosArm64`, `macosX64`, `linuxX64` and `linuxArm64`.
+The library targets `macosArm64`, `macosX64`, `linuxX64`, `linuxArm64` and `mingwX64` (Windows 10 1809 or later).
 
 ## Quick start
 
@@ -111,7 +111,7 @@ plugins {
 }
 
 kotlin {
-    listOf(macosArm64(), macosX64(), linuxX64(), linuxArm64()).forEach { target ->
+    listOf(macosArm64(), macosX64(), linuxX64(), linuxArm64(), mingwX64()).forEach { target ->
         target.binaries.executable { entryPoint = "main" }
     }
 
@@ -218,7 +218,7 @@ other machines. `./gradlew :examples:<name>:runDebugExecutableMacosArm64` builds
 Gradle does not connect the app to your terminal, so a full-screen app only works when you run the binary
 directly.
 
-Ctrl+C always quits. Ctrl+Z suspends to the shell (`fg` resumes).
+Ctrl+C always quits. Ctrl+Z suspends to the shell (`fg` resumes); Windows has no suspend.
 
 ## Snapshot mode
 

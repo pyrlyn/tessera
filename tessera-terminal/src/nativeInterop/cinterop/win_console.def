@@ -1,0 +1,9 @@
+# Win32 console helpers for tessera-terminal on Windows. The C sources live in ../windows, where plain C
+# tests can build them too; the include path comes from build.gradle.kts.
+package = tessera.terminal.win
+---
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0A00
+#endif
+#include "win_console_modes.c"
+#include "win_console_terminal.c"
