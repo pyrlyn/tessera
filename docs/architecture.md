@@ -27,9 +27,9 @@ You can stop at any level: `tessera-core` alone renders buffers to strings or SV
 `tessera-terminal` is enough for a program that draws its own frames (see [below](#using-the-lower-layers)).
 
 Everything is Kotlin/Native for macOS and Linux (`macosArm64`, `macosX64`, `linuxX64`, `linuxArm64`). The
-only platform code is the POSIX terminal backend: a small C file (cinterop `tty.def`) for termios, signals
-and `poll`, whose bindings use only ints and byte pointers so they work in the shared `posixMain` source
-set. The rest is common Kotlin.
+only platform code of an app is the POSIX terminal backend: a small C file (cinterop `tty.def`) for termios, signals
+and `poll`, whose bindings use only ints and byte pointers so they work in the shared `posixMain` source set.
+`tessera-snapshot` has its own `posixMain` for reading and writing files. The rest is common Kotlin.
 
 ## Output: from state to terminal
 

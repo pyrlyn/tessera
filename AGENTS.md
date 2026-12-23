@@ -11,9 +11,10 @@ diffed terminal output. It is built with Gradle (JDK 21) and published to Maven 
 
 | Path | Role |
 |------|------|
-| `tessera-core`, `tessera-terminal`, `tessera-ui`, `tessera-widgets` | The four library modules, each depending on the previous one |
+| `tessera-core`, `tessera-terminal`, `tessera-ui`, `tessera-widgets` | The main library modules, each depending on the previous one |
+| `tessera-snapshot` | Snapshot tests for terminal screens, on top of `tessera-ui` |
 | `build-logic` | Convention plugins `tessera.library` and `tessera.example` |
-| `examples` | Example apps; `examples/uikit` also holds the UI kit tests |
+| `examples` | Example apps; `examples/uikit` also holds the UI kit tests, `examples/hello` the snapshot tests |
 | `tools` | Snapshot, PTY smoke-test and Figma export scripts |
 | `docs` | Documentation vault |
 

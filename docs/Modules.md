@@ -7,14 +7,16 @@ tags:
 
 # Modules
 
-The build has four library modules, a set of example apps, the build conventions and a few scripts. The
-library modules form a chain: each one exposes the one below it with `api`, so a dependency on
-`tessera-widgets` brings in all four.
+The build has five library modules, a set of example apps, the build conventions and a few scripts. Four of
+the library modules form a chain: each one exposes the one below it with `api`, so a dependency on
+`tessera-widgets` brings in all four. The fifth, `tessera-snapshot`, builds on `tessera-ui` and is meant for
+tests.
 
 ```mermaid
 graph TD
     examples[examples/*] --> widgets[tessera-widgets]
     widgets --> ui[tessera-ui]
+    snapshot[tessera-snapshot] --> ui
     ui --> terminal[tessera-terminal]
     terminal --> core[tessera-core]
 ```
@@ -112,6 +114,26 @@ Depends on: `tessera-ui`. Tests: the files under
 [tessera-widgets/src/commonTest/kotlin/tessera/widgets](../tessera-widgets/src/commonTest/kotlin/tessera/widgets),
 grouped by widget family.
 
+## tessera-snapshot
+
+Package `tessera.snapshot`. Snapshot tests for terminal screens; apps depend on it from their test source sets
+only. [[testing#Snapshot tests|Testing]] shows how to use it and describes the file format.
+
+- [Snapshot.kt](../tessera-snapshot/src/commonMain/kotlin/tessera/snapshot/Snapshot.kt): `Snapshot`, a screen with its styles and cursor, and
+  the `snapshot()` functions that take one from a `Buffer`, a `UiTester` or a `HeadlessTerminal`.
+- [SnapshotStore.kt](../tessera-snapshot/src/commonMain/kotlin/tessera/snapshot/SnapshotStore.kt): `assertSnapshot` and
+  `SnapshotStore`, which finds, compares and updates the `.snap` files.
+- [SnapshotFormat.kt](../tessera-snapshot/src/commonMain/kotlin/tessera/snapshot/SnapshotFormat.kt): the `.snap` text format,
+  written and read.
+- [SnapshotDiff.kt](../tessera-snapshot/src/commonMain/kotlin/tessera/snapshot/SnapshotDiff.kt): `SnapshotDiff`, the differences as text
+  or as an SVG picture.
+- [TerminalScreen.kt](../tessera-snapshot/src/commonMain/kotlin/tessera/snapshot/TerminalScreen.kt): `TerminalScreen`, which turns
+  terminal output back into a buffer.
+
+Depends on: `tessera-ui`. File access is POSIX only, in
+[Files.posix.kt](../tessera-snapshot/src/posixMain/kotlin/tessera/snapshot/Files.posix.kt). Tests: the files under
+[tessera-snapshot/src/commonTest/kotlin/tessera/snapshot](../tessera-snapshot/src/commonTest/kotlin/tessera/snapshot).
+
 ## examples
 
 Each directory under [examples](../examples) with a `build.gradle.kts` is an app built with the
@@ -126,9 +148,10 @@ Each directory under [examples](../examples) with a `build.gradle.kts` is an app
 | `files` | A file manager over an in-memory project: a folder tree, a sortable table and a preview |
 | `uikit` | Every widget in each of its states, a keyboard flow (`--flow`) and a headless export (`--kit-export=DIR`) |
 
-`uikit` is the only example with tests
-([examples/uikit/src/commonTest/kotlin](../examples/uikit/src/commonTest/kotlin)); they check the kit
-against the Figma file and the keyboard flow, and CI runs them.
+Two examples have tests, and CI runs both. Those of `uikit`
+([examples/uikit/src/commonTest/kotlin](../examples/uikit/src/commonTest/kotlin)) check the kit against the
+Figma file and the keyboard flow. Those of `hello`
+([examples/hello/src/commonTest](../examples/hello/src/commonTest)) compare its screens with saved snapshots.
 
 ## build-logic
 
