@@ -17,6 +17,7 @@ jobs:
   check:
     # Common metadata and the linuxX64 test executable can be built on Linux.
     # macosArm64/macosX64 targets are skipped (kotlin.native.ignoreDisabledTargets=true).
+    # The mingwX64 tests run in the windows job.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -46,3 +47,51 @@ jobs:
           :tessera-snapshot:linuxX64Test
           :examples:hello:linuxX64Test
           :examples:uikit:linuxX64Test
+      # The parts of the Windows console layer that need no Windows.
+      - name: C tests of the Windows console layer
+        working-directory: tessera-terminal/src
+        run: |
+          for test in win_console_mode_guard_test win_console_text_test; do
+            cc -std=c17 -Wall -Wextra -Werror -pedantic -InativeInterop/windows \
+              "nativeTest/c/$test.c" -o "$RUNNER_TEMP/$test"
+            "$RUNNER_TEMP/$test"
+          done
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      # Start-Process gives the probe a console window of its own, which the job itself does not have.
+      - name: Console mode probe on a real console
+        shell: pwsh
+        working-directory: tessera-terminal/src
+        run: |
+          $probe = Join-Path $env:RUNNER_TEMP 'win-console-modes-probe.exe'
+          gcc -std=c17 -Wall -Wextra -Werror -pedantic -InativeInterop/windows `
+            nativeInterop/windows/win_console_modes.c nativeTest/c/win_console_modes_probe.c -o $probe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $run = Start-Process -FilePath $probe -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw "The probe failed with exit code $($run.ExitCode)" }
+      # WindowsTerminalTest opens a console for itself and drives the backend through it.
+      - name: Run mingwX64 tests and build the hello example
+        shell: pwsh
+        run: >
+          ./gradlew.bat --no-daemon
+          :tessera-core:mingwX64Test
+          :tessera-terminal:mingwX64Test
+          :tessera-ui:mingwX64Test
+          :tessera-widgets:mingwX64Test
+          :tessera-snapshot:mingwX64Test
+          :examples:hello:mingwX64Test
+          :examples:uikit:mingwX64Test
+          :examples:hello:linkDebugExecutableMingwX64
+      - name: Run the hello example in a pseudoconsole
+        shell: pwsh
+        run: python tools/conpty_smoke.py

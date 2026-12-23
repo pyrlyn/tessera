@@ -30,6 +30,8 @@ linked from here.
 - [[architecture|Architecture]]: the rendering and input pipelines, the terminal backend, design choices
 - [[Modules]]: the Gradle projects, their entry points and dependencies
 - [[Build]]: toolchain, build and test commands, CI, publishing
+- [[windows-console-modes|Windows console modes]]: how the Windows backend saves, sets and restores them, and
+  how that is tested
 
 ## Root files
 

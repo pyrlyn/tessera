@@ -8,7 +8,7 @@ plugins {
 kotlin {
     applyDefaultHierarchyTemplate()
 
-    // File access is POSIX only, like the terminal backend in tessera-terminal.
+    // File access for macOS and Linux; Windows has its own in mingwX64Main.
     val posixMain = sourceSets.create("posixMain") {
         dependsOn(sourceSets.getByName("commonMain"))
     }

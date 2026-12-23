@@ -184,7 +184,8 @@ widget.
 
 `quit()` ends the app after the current event. Ctrl+C always quits (configurable with
 `AppConfig.quitKeys`), Ctrl+Z suspends to the shell unless the focused widget uses it (`AppConfig.suspendKey`), and SIGTERM, SIGHUP and SIGINT
-end the app cleanly.
+end the app cleanly. On Windows the suspend key does nothing, and Ctrl+Break or closing the window end the
+app cleanly.
 
 To ask before quitting, open a dialog from a binding and call `quit()` from its confirm button:
 

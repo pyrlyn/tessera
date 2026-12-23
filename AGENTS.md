@@ -4,7 +4,8 @@ If an AGENTS.md or CLAUDE.md exists higher in the tree, follow it too; on confli
 
 ## What this repo is
 
-Tessera is a terminal UI library for Kotlin/Native (`macosArm64`, `macosX64`, `linuxX64`, `linuxArm64`).
+Tessera is a terminal UI library for Kotlin/Native (`macosArm64`, `macosX64`, `linuxX64`, `linuxArm64`,
+`mingwX64`).
 Apps describe the screen with a Kotlin DSL; the library handles layout, focus, keyboard and mouse input and
 diffed terminal output. It is built with Gradle (JDK 21) and published to Maven Central under the group
 `io.github.pyrlyn`.
@@ -15,7 +16,7 @@ diffed terminal output. It is built with Gradle (JDK 21) and published to Maven 
 | `tessera-snapshot` | Snapshot tests for terminal screens, on top of `tessera-ui` |
 | `build-logic` | Convention plugins `tessera.library` and `tessera.example` |
 | `examples` | Example apps; `examples/uikit` also holds the UI kit tests, `examples/hello` the snapshot tests |
-| `tools` | Snapshot, PTY smoke-test and Figma export scripts |
+| `tools` | Snapshot, PTY and ConPTY smoke-test and Figma export scripts |
 | `docs` | Documentation vault |
 
 ## Documentation
