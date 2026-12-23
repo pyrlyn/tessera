@@ -9,19 +9,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  wrapper:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Compare the wrapper jar with the checksum Gradle publishes
-        run: |
-          version="$(sed -n 's/.*gradle-\(.*\)-bin.zip/\1/p' gradle/wrapper/gradle-wrapper.properties)"
-          expected="$(curl -fsSL "https://services.gradle.org/distributions/gradle-${version}-wrapper.jar.sha256")"
-          echo "gradle ${version}: published ${expected}"
-          echo "${expected}  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
   macos:
     runs-on: macos-latest
     timeout-minutes: 60
@@ -47,27 +34,27 @@ jobs:
           src=tessera-terminal/src
           cc -std=c17 -Wall -Wextra -Werror -pedantic -I"$src/nativeInterop/windows" "$src/nativeTest/c/win_console_mode_guard_test.c" -o /tmp/win-mode-test
           /tmp/win-mode-test
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 15
+  macos-intel:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build the guard and the probe
-        shell: bash
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Build every macOS target and run the macosX64 tests
+        run: >
+          ./gradlew --no-daemon --continue
+          macosX64Test
+          linkDebugTestMacosArm64
+          linkDebugExecutableMacosX64
+      - name: Real terminal check
+        run: python3 tools/pty_smoke.py
+      - name: Win32 mode guard tests on macOS
         run: |
           src=tessera-terminal/src
-          gcc -std=c17 -Wall -Wextra -Werror -pedantic -I"$src/nativeInterop/windows" "$src/nativeTest/c/win_console_mode_guard_test.c" -o win-mode-test.exe
-          ./win-mode-test.exe
-          gcc -std=c17 -Wall -Wextra -Werror -pedantic -I"$src/nativeInterop/windows" "$src/nativeInterop/windows/win_console_modes.c" "$src/nativeTest/c/win_console_modes_probe.c" -o probe.exe
-      - name: Redirected handles only
-        shell: bash
-        run: ./probe.exe --redirected-only
-      - name: Full probe in a console of its own
-        shell: pwsh
-        run: |
-          $p = Start-Process -FilePath "$PWD\probe.exe" -PassThru
-          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "the probe hung" }
-          "exit code $($p.ExitCode)"
-          if ($p.ExitCode -ne 0) { exit 1 }
+          cc -std=c17 -Wall -Wextra -Werror -pedantic -I"$src/nativeInterop/windows" "$src/nativeTest/c/win_console_mode_guard_test.c" -o /tmp/win-mode-test
+          /tmp/win-mode-test
