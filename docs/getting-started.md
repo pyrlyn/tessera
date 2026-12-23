@@ -17,8 +17,8 @@ You need:
   `mise.toml` installs it (`mise install`).
 - **The Gradle wrapper** that comes with the repository (`./gradlew`). It downloads the right Gradle version
   on first use, and the Kotlin plugin downloads the Kotlin/Native compiler into `~/.konan`.
-- **macOS or Linux** to build and run native binaries. Tessera targets `macosArm64`, `macosX64`,
-  `linuxX64` and `linuxArm64`.
+- **macOS, Linux or Windows** (10 1809 or later) to build and run native binaries. Tessera targets
+  `macosArm64`, `macosX64`, `linuxX64`, `linuxArm64` and `mingwX64`.
 
 Check the setup by building the smallest example:
 
@@ -26,6 +26,9 @@ Check the setup by building the smallest example:
 ./gradlew :examples:hello:linkDebugExecutableMacosArm64
 ./examples/hello/build/bin/macosArm64/debugExecutable/hello.kexe
 ```
+
+On Windows the task is `:examples:hello:linkDebugExecutableMingwX64` and the binary
+`examples\hello\build\bin\mingwX64\debugExecutable\hello.exe`.
 
 The first build takes a few minutes while the compiler is downloaded; later builds are incremental.
 
@@ -116,6 +119,8 @@ the field or the button.
 - **Ctrl+Z** suspends the app to the shell; `fg` brings it back. While a text field has focus it undoes
   instead. Change it with `AppConfig(suspendKey = …)` or turn it off with `suspendKey = null`.
 - SIGTERM, SIGHUP and SIGINT end the app cleanly too. The terminal is always put back the way it was.
+- On Windows, Ctrl+Break and closing the window end the app cleanly. There is no suspend: Ctrl+Z does nothing
+  unless a text field uses it.
 
 ## Snapshot mode
 

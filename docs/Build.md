@@ -23,14 +23,14 @@ the build layout, the test commands, CI and publishing.
 `./gradlew` uses the wrapper version; the Gradle version in `mise.toml` is what `mise install` puts on the
 `PATH`. The Kotlin plugin downloads the Kotlin/Native compiler on first use.
 
-Native binaries can be built and run on macOS and Linux. `kotlin.native.ignoreDisabledTargets=true` in
-[gradle.properties](../gradle.properties) lets a Linux host skip the macOS targets instead of failing.
+Native binaries can be built and run on macOS, Linux and Windows. `kotlin.native.ignoreDisabledTargets=true` in
+[gradle.properties](../gradle.properties) lets a Linux or Windows host skip the macOS targets instead of failing.
 
 ## Build layout
 
 - [settings.gradle.kts](../settings.gradle.kts) includes the four library modules and every directory
   under `examples/` that has a `build.gradle.kts`.
-- [build-logic](../build-logic) holds two convention plugins. `tessera.library` sets up the four native
+- [build-logic](../build-logic) holds two convention plugins. `tessera.library` sets up the five native
   targets, explicit API mode, `kotlin.test` and Maven Central publishing. `tessera.example` sets up a
   native executable per target with `main` as the entry point and a dependency on `tessera-widgets`.
 - Coordinates and POM metadata come from `gradle.properties` (`GROUP`, `VERSION_NAME`, `POM_*`); each
@@ -44,7 +44,7 @@ Native binaries can be built and run on macOS and Linux. `kotlin.native.ignoreDi
 ```
 
 Replace `MacosArm64` with `MacosX64`, `LinuxX64` or `LinuxArm64` (and the `bin/` directory accordingly) on
-other machines. Run the binary directly in a terminal: an app needs stdin and stdout to be a TTY.
+other machines; on Windows it is `MingwX64`, and the binary ends in `.exe`. Run the binary directly in a terminal: an app needs stdin and stdout to be a TTY.
 
 ## Test
 
@@ -61,7 +61,7 @@ Two checks run outside Gradle; both need the example binaries built first:
 
 ```sh
 ./gradlew :examples:hello:linkDebugExecutableMacosArm64
-python3 tools/pty_smoke.py     # runs hello in a pseudo-terminal, see Testing
+python3 tools/pty_smoke.py     # runs hello in a pseudo-terminal, see Testing (conpty_smoke.py on Windows)
 
 ./gradlew linkDebugExecutableMacosArm64
 tools/snapshots.sh             # regenerates docs/images
@@ -76,7 +76,7 @@ The repository has no separate lint or format task; `kotlin.code.style=official`
 ## CI
 
 [.github/workflows/ci.yml](../.github/workflows/ci.yml) runs on pull requests to `main` and on pushes to
-`main`, on `ubuntu-latest` with Temurin JDK 21. One Gradle invocation compiles the common metadata of the
+`main` with Temurin JDK 21. It has two jobs. The first runs on `ubuntu-latest`: one Gradle invocation compiles the common metadata of the
 four library modules and runs the `linuxX64` tests:
 
 ```sh
@@ -92,13 +92,19 @@ four library modules and runs the `linuxX64` tests:
   :examples:uikit:linuxX64Test
 ```
 
+It then compiles and runs the C tests of the Windows console layer that need no Windows.
+
+The second job runs on `windows-latest`: the console mode probe in a console window of its own (see
+[[windows-console-modes|Windows console modes]]), the `mingwX64` tests of the same modules, and
+`tools/conpty_smoke.py` on the `hello` example.
+
 The macOS targets are not built in CI. Dependency updates are proposed by Renovate
 ([renovate.json](../renovate.json)).
 
 ## Publishing
 
 [.github/workflows/publish-central.yml](../.github/workflows/publish-central.yml) runs when a tag matching
-`v*` is pushed, on `macos-latest`, which also cross-compiles the Linux targets. It first checks that the tag
+`v*` is pushed, on `macos-latest`, which also cross-compiles the Linux and Windows targets. It first checks that the tag
 equals `v` plus `VERSION_NAME` from `gradle.properties` and refuses to publish otherwise, then runs:
 
 ```sh

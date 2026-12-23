@@ -246,3 +246,14 @@ with Ctrl+Z, and exits cleanly on `q`, Ctrl+C, SIGTERM, SIGHUP and SIGINT. It ne
 ./gradlew :examples:hello:linkDebugExecutableMacosArm64
 python3 tools/pty_smoke.py
 ```
+
+On Windows, `tools/conpty_smoke.py` does the same in a pseudoconsole (ConPTY): keys, a mouse click, a resize,
+Ctrl+C, and closing the window. It needs only Python 3 as well:
+
+```sh
+gradlew :examples:hello:linkDebugExecutableMingwX64
+python tools\conpty_smoke.py
+```
+
+The `mingwX64` tests of `tessera-terminal` also run the backend on a real console, which they open for
+themselves: a console window appears for a moment.

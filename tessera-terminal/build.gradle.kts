@@ -17,7 +17,7 @@ kotlin {
     }
 
     targets.withType<KotlinNativeTarget>().configureEach {
-        // Other native targets must supply their own platform actuals and terminal I/O.
+        // Windows has its own actuals in mingwX64Main; any other native target must supply them too.
         if (konanTarget.family == Family.OSX || konanTarget.family == Family.LINUX) {
             compilations.getByName("main").apply {
                 defaultSourceSet.dependsOn(posixMain)
@@ -26,6 +26,12 @@ kotlin {
                 }
             }
             compilations.getByName("test").defaultSourceSet.dependsOn(posixTest)
+        }
+        if (konanTarget.family == Family.MINGW) {
+            compilations.getByName("main").cinterops.create("winConsole") {
+                definitionFile.set(project.file("src/nativeInterop/cinterop/win_console.def"))
+                includeDirs(project.file("src/nativeInterop/windows"))
+            }
         }
     }
 
