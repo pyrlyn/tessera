@@ -119,8 +119,12 @@ public class WindowsTerminal : Terminal {
             if (!options.alternateScreen && (wait < 0 || wait > SIZE_CHECK_MS)) wait = SIZE_CHECK_MS
             when (tessera_win_wait(wait.toInt())) {
                 WAIT_INPUT -> readInput()
-                WAIT_TIMEOUT -> if (
-                    timeoutMillis >= 0 && start.elapsedNow().inWholeMilliseconds >= timeoutMillis && !decoder.hasPending
+                WAIT_TIMEOUT -> if (pollDeadlineReached(
+                        timeoutMillis,
+                        start.elapsedNow().inWholeMilliseconds,
+                        if (decoder.hasPending) pendingSince.elapsedNow().inWholeMilliseconds else null,
+                        ESC_TIMEOUT_MS,
+                    )
                 ) {
                     return null
                 }
