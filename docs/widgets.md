@@ -1,3 +1,10 @@
+---
+title: Widgets
+tags:
+  - tessera
+  - reference
+---
+
 # Widgets
 
 All widgets live in `tessera.widgets` and are extension functions on `Ui`, so each needs an import
@@ -10,10 +17,10 @@ Some conventions hold for all of them:
   position, selection) take a **state object** you create once with `remember { … }`.
 - **`enabled = false`** draws the widget muted, removes it from the focus chain and ignores its input.
 - **Colors come from the theme.** Widgets that carry meaning take an `Intent` (`Neutral`, `Accent`, `Info`,
-  `Success`, `Warning`, `Danger`); see [Theming](theming.md).
+  `Success`, `Warning`, `Danger`); see [[theming|Theming]].
 - **Keys and hints.** Focusable widgets publish their keys as hints, which `keyHints()` shows.
 - **Mouse.** Clicks need `MouseMode.Buttons` or more, dragging needs `MouseMode.Drag`, hover effects need
-  `MouseMode.Motion` (see [Input](input.md#mouse)).
+  `MouseMode.Motion` (see [[input#Mouse|Input]]).
 
 Snippets below are bodies of a `Ui` function; the output shown is a snapshot.
 
@@ -807,7 +814,7 @@ column(gap = 1) {
 ## Overlays
 
 Overlays are built only while they are shown. Modal ones take focus and give it back when they close (see
-[Input](input.md#modal-overlays)).
+[[input#Modal overlays|Input]]).
 
 ### dialog
 
@@ -1019,6 +1026,6 @@ if (palette) {
 
 ## Text
 
-`text(…)` is part of `Ui` itself; see [Layout](layout.md#text) and
-[Theming](theming.md#styled-text). For anything not in this catalog, write your own node:
-[Custom widgets](custom-widgets.md).
+`text(…)` is part of `Ui` itself; see [[layout#Text|Layout]] and
+[[theming#Styled text|Theming]]. For anything not in this catalog, write your own node:
+[[custom-widgets|Custom widgets]].

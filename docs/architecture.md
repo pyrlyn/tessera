@@ -1,3 +1,10 @@
+---
+title: Architecture
+tags:
+  - tessera
+  - architecture
+---
+
 # Architecture
 
 ## Modules
@@ -20,9 +27,9 @@ You can stop at any level: `tessera-core` alone renders buffers to strings or SV
 `tessera-terminal` is enough for a program that draws its own frames (see [below](#using-the-lower-layers)).
 
 Everything is Kotlin/Native for macOS and Linux (`macosArm64`, `macosX64`, `linuxX64`, `linuxArm64`). The
-only platform code is the POSIX terminal backend: a small C file (cinterop `tty.def`) for termios, signals
-and `poll`, whose bindings use only ints and byte pointers so they work in shared `nativeMain` code. The
-rest is common Kotlin.
+only platform code of an app is the POSIX terminal backend: a small C file (cinterop `tty.def`) for termios, signals
+and `poll`, whose bindings use only ints and byte pointers so they work in the shared `posixMain` source set.
+`tessera-snapshot` has its own `posixMain` for reading and writing files. The rest is common Kotlin.
 
 ## Output: from state to terminal
 
@@ -80,7 +87,7 @@ stdin bytes ──InputDecoder──▶ Event ──quit/suspend keys?──▶ 
   `UiRuntime.dispatch`: keys and pastes start at the focused node, mouse events at the deepest node under
   the pointer (overlays first). Each node's handler runs, then the `onKey` bindings of that container, then
   the parent's, up to the root or the top modal overlay. Unhandled Tab and Shift+Tab move focus. The
-  details are in [Input](input.md).
+  details are in [[input|Input]].
 
 ## The terminal backend
 
@@ -116,7 +123,7 @@ its modes again and sends a `ResizeEvent`, which makes the app repaint everythin
 (SIGSTOP) is detected the same way.
 
 **Capabilities.** `terminal.capabilities` comes from `Capabilities.fromEnvironment()` (see
-[Theming](theming.md#terminal-capabilities)): the color depth used by the renderer, Unicode support used
+[[theming#Terminal capabilities|Theming]]): the color depth used by the renderer, Unicode support used
 by the theme, and whether to send synchronized-output markers.
 
 `HeadlessTerminal(width, height)` implements the same interface in memory: queue events with `send`,
