@@ -1,3 +1,10 @@
+---
+title: Getting started
+tags:
+  - tessera
+  - guide
+---
+
 # Getting started
 
 This page takes you from an empty machine to a running Tessera app.
@@ -74,7 +81,7 @@ What happens here:
   `AppConfig` sets the window title and turns on mouse reporting; `MouseMode.Buttons` reports clicks and the
   wheel.
 - The lambda is the **content function**. It runs again after every key press, click and timer and
-  describes the whole screen. See [Concepts](concepts.md).
+  describes the whole screen. See [[concepts|Concepts]].
 - `remember { … }` keeps a value between frames. `TextFieldState` holds the text and cursor of the field;
   `mutableStateOf` wraps a plain value so you can use it with `by`. Delegation needs the two imports
   `tessera.ui.getValue` and `tessera.ui.setValue`.
@@ -136,13 +143,13 @@ cat greeter.txt
 
 The extension picks the format: `.txt`, `.ans` (with colors, for `cat`), `.json` or `.svg`. Input flags run
 in the order given. Add `--ascii` or `--mono` to see how the app looks in a terminal without Unicode or
-without colors. [Testing](testing.md#snapshot-cli) lists every flag.
+without colors. [[testing#Snapshot CLI|Testing]] lists every flag.
 
 Snapshots are the quickest way to check a layout while you work: build, snapshot to `.txt`, read the
 file.
 
 ## Next steps
 
-- [Concepts](concepts.md) explains how frames, state and identity work.
-- [Layout](layout.md) covers sizing and alignment.
-- [Widgets](widgets.md) is the catalog.
+- [[concepts|Concepts]] explains how frames, state and identity work.
+- [[layout|Layout]] covers sizing and alignment.
+- [[widgets|Widgets]] is the catalog.
