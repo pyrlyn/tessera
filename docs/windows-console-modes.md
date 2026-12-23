@@ -1,3 +1,10 @@
+---
+title: Windows console mode proof
+tags:
+  - tessera
+  - research
+---
+
 # Windows console mode proof
 
 This is an isolated prerequisite for a Windows terminal, not a Kotlin/Native target or
