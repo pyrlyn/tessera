@@ -75,6 +75,17 @@ class WindowsTerminalTest {
     }
 
     @Test
+    fun nonblockingPollLeavesPendingEscapeForNextPoll() = withConsole { console ->
+        console.session { terminal ->
+            assertNull(terminal.poll(0))
+            console.key(0, '\u001b')
+            assertNull(terminal.poll(0))
+            assertEquals(KeyEvent.of(KeyCode.Escape), terminal.poll(2000))
+            assertNull(terminal.poll(0))
+        }
+    }
+
+    @Test
     fun aLongPasteIsOneEvent() = withConsole { console ->
         console.session { terminal ->
             val text = "жук и 😀\r".repeat(200)
