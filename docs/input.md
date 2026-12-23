@@ -1,3 +1,10 @@
+---
+title: Input
+tags:
+  - tessera
+  - guide
+---
+
 # Input
 
 Tessera routes keys to the focused widget and bubbles them up through its containers, routes mouse
@@ -47,7 +54,7 @@ container with `Modifier.focusable(false)`.
 - `focusedKey` and `isFocused(key)` tell you what has focus, for example to change a title.
 
 Focus is tracked by key, so it survives rebuilds as long as the focused node keeps its key (see
-[keys and identity](concepts.md#keys-and-identity)). When focus moves into a `scroll` area, the area
+[[concepts#Keys and identity|keys and identity]]). When focus moves into a `scroll` area, the area
 scrolls to show the node. Containers know when focus is inside them: a `box` then draws its border in
 the focus color.
 
@@ -183,4 +190,4 @@ Bracketed paste is always on: text pasted into the terminal arrives as one `Past
 of key presses, so pasted newlines do not trigger Enter handlers. The event goes to the focused node and
 bubbles like a key. `textField` inserts it with line breaks turned into spaces; `textArea` keeps the line
 breaks and turns tabs into spaces. Custom nodes handle it in `onPaste` (see
-[Custom widgets](custom-widgets.md)). In tests use `UiTester.paste("…")`, in snapshots `--paste=…`.
+[[custom-widgets|Custom widgets]]). In tests use `UiTester.paste("…")`, in snapshots `--paste=…`.

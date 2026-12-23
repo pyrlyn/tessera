@@ -1,3 +1,10 @@
+---
+title: Layout
+tags:
+  - tessera
+  - guide
+---
+
 # Layout
 
 Tessera lays out a tree of nodes much like CSS flexbox: rows and columns place their children along a
@@ -55,7 +62,7 @@ Modifier.fillWidth().height(3).onClick { selectAll() }
 | `padding(all)`, `padding(horizontal, vertical)`, `padding(top, right, bottom, left)`, `padding(Insets)` | Space between the edge and the content |
 | `alignSelf(Alignment)`                 | Overrides the parent's cross-axis `align` for this node                  |
 | `background(style)`                    | Fills the node's area with `style` before it is drawn                    |
-| `key(name)`                            | A stable identity for focus and state (see [Concepts](concepts.md#keys-and-identity)) |
+| `key(name)`                            | A stable identity for focus and state (see [[concepts#Keys and identity\|Concepts]]) |
 | `onClick { }`                          | Called on a left click (press and release inside the node)               |
 | `focusable(false)`                     | Removes the node and its children from the focus chain                   |
 
@@ -353,7 +360,7 @@ Main content
 
 An overlay is sized to its content (give it a `Modifier.width(…)` for a fixed width) and kept on screen.
 A `modal` overlay (the default) dims the background, takes all input and keeps focus inside until it is
-gone; `onDismiss` is called on Escape and on a click outside. See [Input](input.md#modal-overlays). The
+gone; `onDismiss` is called on Escape and on a click outside. See [[input#Modal overlays|Input]]. The
 widgets `dialog`, `confirmDialog`, `menu`, `select` and `toasts` are built on overlays.
 
 ### Padding and background
@@ -377,10 +384,10 @@ column(Modifier.padding(horizontal = 2, vertical = 1).background(theme.surface))
   width).
 - `maxLines`: at most this many lines, the last one ending in an ellipsis.
 
-Overloads take a styled `Line` or a `List<Line>`; see [Theming](theming.md#styled-text).
+Overloads take a styled `Line` or a `List<Line>`; see [[theming#Styled text|Theming]].
 
 ## Free-form drawing
 
 `draw(width, height) { canvas, ctx -> … }` gives you a `Canvas` over the node's area, in local
 coordinates. Use it for small custom visuals; for anything interactive, write a node
-([Custom widgets](custom-widgets.md)).
+([[custom-widgets|Custom widgets]]).

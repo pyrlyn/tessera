@@ -1,3 +1,10 @@
+---
+title: Custom widgets
+tags:
+  - tessera
+  - guide
+---
+
 # Custom widgets
 
 There are three ways to make something new, from least to most work:
@@ -5,7 +12,7 @@ There are three ways to make something new, from least to most work:
 1. **Compose** existing widgets in a function: `fun Ui.searchBar(state: TextFieldState) { row { … } }`. This
    covers most needs and is how screens should be split up anyway.
 2. **Draw** with `draw(width, height) { canvas, ctx -> … }` for output that needs no input: a chart, a
-   logo, a custom separator (see [Layout](layout.md#free-form-drawing)).
+   logo, a custom separator (see [[layout#Free-form drawing|Layout]]).
 3. **Subclass `Node`** for a widget that takes focus, keys or mouse input. That is what this page is about.
    Every built-in widget is written this way, with the same public API.
 
@@ -153,7 +160,7 @@ The runtime sets these before `render`, so they reflect the current frame:
 - `onKey(event, ctx)` gets keys while the node has focus. Return `true` when the key was used, `false` to
   let it bubble to the parents and their `onKey` bindings. Return `false` for Tab, and for anything with
   modifiers you don't handle, so focus moves and app shortcuts keep working.
-- `event.matches("ctrl+s")` compares against the [key syntax](input.md#key-syntax). For text input look at
+- `event.matches("ctrl+s")` compares against the [[input#Key syntax|key syntax]]. For text input look at
   `event.code`: for `KeyCode.Char`, `event.char` holds the typed character (with Shift already applied);
 other keys have their own codes (`KeyCode.Enter`, `KeyCode.Up`, `KeyCode.F5`, …).
 - `hints(ctx)` returns the `KeyHint(keys, description)` list that `keyHints()` shows while the node has
@@ -215,7 +222,7 @@ Conventions the built-in widgets follow:
 
 ## Testing
 
-`UiTester` (see [Testing](testing.md)) drives a widget like a user would:
+`UiTester` (see [[testing|Testing]]) drives a widget like a user would:
 
 ```kotlin
 class RatingTest {

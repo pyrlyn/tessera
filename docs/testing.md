@@ -1,3 +1,10 @@
+---
+title: Testing
+tags:
+  - tessera
+  - guide
+---
+
 # Testing
 
 A Tessera UI is a function of its state, and it runs without a terminal just as well as with one. There
@@ -63,7 +70,7 @@ To test a real screen, move its content into a function (`fun Ui.mainScreen(mode
 | `cursor` | Where the terminal cursor is (a text field's caret), or null when hidden |
 | `focusedKey` | Key of the focused node |
 | `quitRequested` | True after `quit()` |
-| `press("tab", "ctrl+s", "enter")` | Presses keys, written as in [key bindings](input.md#key-syntax) |
+| `press("tab", "ctrl+s", "enter")` | Presses keys, written as in [[input#Key syntax\|key bindings]] |
 | `type("hello")` | Types text one character at a time |
 | `paste("text")` | Pastes text as one `PasteEvent` |
 | `click(x, y, button = MouseButton.Left)` | Presses and releases a button at a cell |
@@ -124,7 +131,7 @@ val t = UiTester(20, 1, ascii) { rating(4) {} }
 assertEquals("* * * * o", t.text.lines().first())
 ```
 
-[Custom widgets](custom-widgets.md#testing) has the complete test of that widget.
+[[custom-widgets#Testing|Custom widgets]] has the complete test of that widget.
 
 ## Snapshot tests
 
