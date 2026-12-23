@@ -56,7 +56,7 @@ public data class Date(
     /** Days since 1970-01-01 (negative before it). */
     public fun toEpochDay(): Long {
         // Howard Hinnant's days_from_civil.
-        val y = (if (month <= 2) year - 1 else year).toLong()
+        val y = year.toLong() - if (month <= 2) 1 else 0
         val era = floorDiv(y, 400)
         val yoe = y - era * 400
         val mp = (month + 9) % 12
@@ -72,16 +72,21 @@ public data class Date(
     public fun plusDays(days: Int): Date = plusDays(days.toLong())
 
     /** The same day [months] months later (earlier when negative), clamped to the length of the target month. */
-    public fun plusMonths(months: Int): Date {
-        if (months == 0) return this
+    public fun plusMonths(months: Int): Date = plusMonths(months.toLong())
+
+    private fun plusMonths(months: Long): Date {
+        if (months == 0L) return this
         val total = year.toLong() * 12 + (month - 1) + months
-        val y = floorDiv(total, 12).toInt()
+        val years = floorDiv(total, 12)
+        // Beyond the Int range the result cannot be represented; use the closest
+        // representable year.
+        val y = years.coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
         val m = (total - floorDiv(total, 12) * 12).toInt() + 1
         return Date(y, m, minOf(day, daysInMonth(y, m)))
     }
 
     /** The same day [years] years later (earlier when negative); February 29 becomes 28 in a common year. */
-    public fun plusYears(years: Int): Date = plusMonths(years * 12)
+    public fun plusYears(years: Int): Date = plusMonths(years.toLong() * 12)
 
     override fun compareTo(other: Date): Int = when {
         year != other.year -> year.compareTo(other.year)
@@ -123,7 +128,7 @@ public data class Date(
         /** The day of the week of [year]-[month]-[day], with Tomohiko Sakamoto's method. */
         public fun dayOfWeek(year: Int, month: Int, day: Int): DayOfWeek {
             val t = intArrayOf(0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4)
-            val y = (if (month < 3) year - 1 else year).toLong()
+            val y = year.toLong() - if (month < 3) 1 else 0
             // 0 = Sunday … 6 = Saturday; floorDiv keeps it right for years before 1 AD.
             val sunday0 = (y + floorDiv(y, 4) - floorDiv(y, 100) + floorDiv(y, 400) + t[month - 1] + day).mod(7L).toInt()
             return DayOfWeek.entries[(sunday0 + 6) % 7]
