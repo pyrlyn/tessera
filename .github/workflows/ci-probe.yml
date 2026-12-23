@@ -1,0 +1,60 @@
+# Throwaway check of the open pull requests on macOS and Windows; this branch is never merged.
+name: CI probe
+on:
+  push:
+    branches: ["ci-probe/**"]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Build every macOS target and run the macosArm64 tests
+        run: >
+          ./gradlew --no-daemon --continue
+          macosArm64Test
+          compileKotlinMacosX64
+          linkDebugTestMacosX64
+          linkDebugExecutableMacosArm64
+      - name: Real terminal check
+        run: python3 tools/pty_smoke.py
+      - name: Win32 mode guard tests on macOS
+        run: |
+          src=tessera-terminal/src
+          cc -std=c17 -Wall -Wextra -Werror -pedantic -I"$src/nativeInterop/windows" "$src/nativeTest/c/win_console_mode_guard_test.c" -o /tmp/win-mode-test
+          /tmp/win-mode-test
+  macos-intel:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Build every macOS target and run the macosX64 tests
+        run: >
+          ./gradlew --no-daemon --continue
+          macosX64Test
+          linkDebugTestMacosArm64
+          linkDebugExecutableMacosX64
+      - name: Real terminal check
+        run: python3 tools/pty_smoke.py examples/hello/build/bin/macosX64/debugExecutable/hello.kexe
+      - name: Win32 mode guard tests on macOS
+        run: |
+          src=tessera-terminal/src
+          cc -std=c17 -Wall -Wextra -Werror -pedantic -I"$src/nativeInterop/windows" "$src/nativeTest/c/win_console_mode_guard_test.c" -o /tmp/win-mode-test
+          /tmp/win-mode-test
