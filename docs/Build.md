@@ -15,7 +15,7 @@ the build layout, the test commands, CI and publishing.
 | Tool | Version | Where it is set |
 |------|---------|-----------------|
 | JDK | 21 (Temurin) | [mise.toml](../mise.toml), also used by CI |
-| Gradle (wrapper) | 9.8.2 | [gradle/wrapper/gradle-wrapper.properties](../gradle/wrapper/gradle-wrapper.properties) |
+| Gradle (wrapper) | 9.9.4 | [gradle/wrapper/gradle-wrapper.properties](../gradle/wrapper/gradle-wrapper.properties) |
 | Gradle (mise) | 9.9.4 | [mise.toml](../mise.toml) |
 | Kotlin | 2.4.21 | [gradle/libs.versions.toml](../gradle/libs.versions.toml) |
 | Maven publish plugin (`com.vanniktech.maven.publish`) | 0.37.0 | [gradle/libs.versions.toml](../gradle/libs.versions.toml) |

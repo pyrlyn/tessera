@@ -25,8 +25,8 @@ You can stop at any level: `tessera-core` alone renders buffers to strings or SV
 
 Everything is Kotlin/Native for macOS and Linux (`macosArm64`, `macosX64`, `linuxX64`, `linuxArm64`). The
 only platform code is the POSIX terminal backend: a small C file (cinterop `tty.def`) for termios, signals
-and `poll`, whose bindings use only ints and byte pointers so they work in shared `nativeMain` code. The
-rest is common Kotlin.
+and `poll`, whose bindings use only ints and byte pointers so they work in the shared `posixMain` source
+set. The rest is common Kotlin.
 
 ## Output: from state to terminal
 

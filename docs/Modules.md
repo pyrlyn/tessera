@@ -43,7 +43,8 @@ Package `tessera.core`. Styles, colors, text and the cell buffer; nothing here t
   `tessera.core.export`, with `Buffer.toPlainText`, `toAnsi`, `toJson` and `toSvg`.
 
 Depends on: the Kotlin standard library only. Tests:
-[CoreTest.kt](../tessera-core/src/commonTest/kotlin/tessera/core/CoreTest.kt).
+[CoreTest.kt](../tessera-core/src/commonTest/kotlin/tessera/core/CoreTest.kt) and
+[ToFixedLargeTest.kt](../tessera-core/src/commonTest/kotlin/tessera/core/ToFixedLargeTest.kt).
 
 ## tessera-terminal
 
@@ -62,15 +63,16 @@ output.
   `HeadlessTerminal`, an in-memory `Terminal`.
 - [Platform.kt](../tessera-terminal/src/commonMain/kotlin/tessera/terminal/Platform.kt): the `expect`
   functions `systemTerminal()`, `getEnv` and `writeTextFile`; their `actual` side is in
-  [Platform.native.kt](../tessera-terminal/src/nativeMain/kotlin/tessera/terminal/Platform.native.kt).
-- [PosixTerminal.kt](../tessera-terminal/src/nativeMain/kotlin/tessera/terminal/PosixTerminal.kt):
+  [Platform.posix.kt](../tessera-terminal/src/posixMain/kotlin/tessera/terminal/Platform.posix.kt).
+- [PosixTerminal.kt](../tessera-terminal/src/posixMain/kotlin/tessera/terminal/PosixTerminal.kt):
   `PosixTerminal`, the backend `systemTerminal()` returns.
 - [tty.def](../tessera-terminal/src/nativeInterop/cinterop/tty.def): the cinterop definition with the C
   helpers for termios, signals and `poll`, bound as package `tessera.terminal.tty`.
 
 Depends on: `tessera-core`. Tests:
-[InputDecoderTest.kt](../tessera-terminal/src/commonTest/kotlin/tessera/terminal/InputDecoderTest.kt) and
-[KeyBindingTest.kt](../tessera-terminal/src/commonTest/kotlin/tessera/terminal/KeyBindingTest.kt).
+[InputDecoderTest.kt](../tessera-terminal/src/commonTest/kotlin/tessera/terminal/InputDecoderTest.kt),
+[KeyBindingTest.kt](../tessera-terminal/src/commonTest/kotlin/tessera/terminal/KeyBindingTest.kt) and
+[PosixPlatformTest.kt](../tessera-terminal/src/posixTest/kotlin/tessera/terminal/PosixPlatformTest.kt).
 
 ## tessera-ui
 
@@ -106,7 +108,7 @@ Package `tessera.widgets`. All widgets, one file per widget or widget family und
 Widgets are extension functions on `Ui`, built on the public `tessera-ui` API. The catalog with signatures,
 keys and examples is [[widgets|Widgets]].
 
-Depends on: `tessera-ui`. Tests: the six files under
+Depends on: `tessera-ui`. Tests: the files under
 [tessera-widgets/src/commonTest/kotlin/tessera/widgets](../tessera-widgets/src/commonTest/kotlin/tessera/widgets),
 grouped by widget family.
 
