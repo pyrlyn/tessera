@@ -97,7 +97,7 @@ def pipe():
 class Session:
     """The binary running in a pseudoconsole; the test plays the terminal window."""
 
-    def __init__(self, binary, cols=80, rows=24):
+    def __init__(self, binary, *arguments, cols=80, rows=24):
         console_in, self.input = pipe()
         self.output_pipe, console_out = pipe()
         self.console = ctypes.c_void_p()
@@ -124,7 +124,7 @@ class Session:
         startup.StartupInfo.hStdError = INVALID_HANDLE_VALUE
         startup.lpAttributeList = ctypes.cast(self.attributes, ctypes.c_void_p)
         self.process = ProcessInformation()
-        command = ctypes.create_unicode_buffer(f'"{binary}"')
+        command = ctypes.create_unicode_buffer(subprocess.list2cmdline([binary, *arguments]))
         check(kernel32.CreateProcessW(
             None, command, None, None, False, EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT,
             None, None, ctypes.byref(startup), ctypes.byref(self.process)))
@@ -248,7 +248,8 @@ def scenario_window_closed(binary):
     s = started(binary)
     closing = threading.Thread(target=s.close_window, daemon=True)
     closing.start()
-    s.expect_exit("window closed")
+    # Windows kills the process after about 5 s, so a quick exit shows that the app ended by itself.
+    s.expect_exit("window closed", timeout=3.0)
 
 
 def main():

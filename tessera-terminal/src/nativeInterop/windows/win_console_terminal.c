@@ -24,6 +24,7 @@ static volatile LONGLONG win_stop_since;
 static WCHAR win_reset[TESSERA_RESET_UNITS];
 static int win_reset_units;
 static int win_exit_registered;
+static int win_handler_registered;
 
 static INPUT_RECORD win_records[TESSERA_RECORDS];
 static DWORD win_record_count;
@@ -109,12 +110,16 @@ int tessera_win_start(const void *reset, int reset_units)
     win_text.high = 0;
     win_stop_since = 0;
     ResetEvent(win_stop_event);
-    InterlockedExchange(&win_active, 1);
-    if (!SetConsoleCtrlHandler(win_control_handler, TRUE)) {
-        InterlockedExchange(&win_active, 0);
-        return tessera_win_console_restore() == TESSERA_CONSOLE_OK
-            ? TESSERA_CONSOLE_ENTER_FAILED : TESSERA_CONSOLE_RESTORE_FAILED;
+    /* Never removed, because SetConsoleCtrlHandler() waits for a running handler: removing it while the console
+       closes would hold the app until Windows kills it. Without win_active the handler does nothing. */
+    if (!win_handler_registered) {
+        if (!SetConsoleCtrlHandler(win_control_handler, TRUE)) {
+            return tessera_win_console_restore() == TESSERA_CONSOLE_OK
+                ? TESSERA_CONSOLE_ENTER_FAILED : TESSERA_CONSOLE_RESTORE_FAILED;
+        }
+        win_handler_registered = 1;
     }
+    InterlockedExchange(&win_active, 1);
     return TESSERA_CONSOLE_OK;
 }
 
@@ -123,9 +128,7 @@ int tessera_win_stop(void)
     if (!InterlockedExchange(&win_active, 0)) return TESSERA_CONSOLE_OK;
     /* Mouse reports sent before tracking was turned off must not reach the shell. */
     (void)FlushConsoleInputBuffer(win_input);
-    const int result = tessera_win_console_restore();
-    (void)SetConsoleCtrlHandler(win_control_handler, FALSE);
-    return result;
+    return tessera_win_console_restore();
 }
 
 int tessera_win_size(void)
