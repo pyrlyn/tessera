@@ -28,7 +28,7 @@ Native binaries can be built and run on macOS, Linux and Windows. `kotlin.native
 
 ## Build layout
 
-- [settings.gradle.kts](../settings.gradle.kts) includes the four library modules and every directory
+- [settings.gradle.kts](../settings.gradle.kts) includes the five library modules and every directory
   under `examples/` that has a `build.gradle.kts`.
 - [build-logic](../build-logic) holds two convention plugins. `tessera.library` sets up the five native
   targets, explicit API mode, `kotlin.test` and Maven Central publishing. `tessera.example` sets up a
@@ -52,6 +52,7 @@ other machines; on Windows it is `MingwX64`, and the binary ends in `.exe`. Run 
 ./gradlew check                            # all tests that can run on this machine
 ./gradlew :tessera-widgets:macosArm64Test  # one module, one target
 ./gradlew :examples:uikit:macosArm64Test   # the UI kit tests
+./gradlew :examples:hello:macosArm64Test   # the snapshot tests of hello
 ```
 
 Tests are `kotlin.test` tests in each module's `commonTest` source set. The widget and UI tests drive the
@@ -77,7 +78,7 @@ The repository has no separate lint or format task; `kotlin.code.style=official`
 
 [.github/workflows/ci.yml](../.github/workflows/ci.yml) runs on pull requests to `main` and on pushes to
 `main` with Temurin JDK 21. It has two jobs. The first runs on `ubuntu-latest`: one Gradle invocation compiles the common metadata of the
-four library modules and runs the `linuxX64` tests:
+five library modules and runs the `linuxX64` tests:
 
 ```sh
 ./gradlew --no-daemon \
@@ -85,10 +86,13 @@ four library modules and runs the `linuxX64` tests:
   :tessera-terminal:compileCommonMainKotlinMetadata \
   :tessera-ui:compileCommonMainKotlinMetadata \
   :tessera-widgets:compileCommonMainKotlinMetadata \
+  :tessera-snapshot:compileCommonMainKotlinMetadata \
   :tessera-core:linuxX64Test \
   :tessera-terminal:linuxX64Test \
   :tessera-ui:linuxX64Test \
   :tessera-widgets:linuxX64Test \
+  :tessera-snapshot:linuxX64Test \
+  :examples:hello:linuxX64Test \
   :examples:uikit:linuxX64Test
 ```
 
