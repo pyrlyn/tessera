@@ -3,6 +3,7 @@ import tessera.ui.Alignment
 import tessera.ui.Intent
 import tessera.ui.Modifier
 import tessera.ui.TextAlign
+import tessera.ui.Ui
 import tessera.ui.getValue
 import tessera.ui.mutableStateOf
 import tessera.ui.setValue
@@ -11,7 +12,10 @@ import tessera.widgets.ButtonVariant
 import tessera.widgets.button
 
 /** The smallest Tessera app: a counter with two buttons. */
-fun main(args: Array<String>) = runApp(args, title = "hello", mouse = MouseMode.Buttons) {
+fun main(args: Array<String>) = runApp(args, title = "hello", mouse = MouseMode.Buttons) { counter() }
+
+/** The whole screen, separate from [main] so that the tests can show it too. */
+fun Ui.counter() {
     var count by remember { mutableStateOf(0) }
 
     center {

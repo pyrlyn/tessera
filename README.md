@@ -52,8 +52,9 @@ fun main(args: Array<String>) = runApp(args, AppConfig(title = "Greeter", mouse 
   flicker even over SSH.
 - **Robust terminal handling.** Raw mode, alternate screen, bracketed paste, resize, Ctrl+Z suspend and
   signals. The terminal is restored on exit, on uncaught errors and on termination signals.
-- **Testable.** `UiTester` drives a UI headlessly with a virtual clock, and every app can write snapshots as
-  text, ANSI, JSON or SVG from the command line.
+- **Testable.** `UiTester` drives a UI headlessly with a virtual clock, `tessera-snapshot` compares screens with
+  saved ones and shows what changed, and every app can write its screen as text, ANSI, JSON or SVG from the
+  command line.
 
 ## Modules
 
@@ -63,8 +64,10 @@ fun main(args: Array<String>) = runApp(args, AppConfig(title = "Greeter", mouse 
 | `tessera-terminal` | `tessera.terminal` | Events, `KeyBinding`, `Terminal` and the POSIX backend, `InputDecoder`, `FrameRenderer`, capability detection |
 | `tessera-ui`       | `tessera.ui`       | The `Ui` DSL, layout containers, `Modifier`, state, focus and input routing, `Theme`, `runApp`, `testing.UiTester` |
 | `tessera-widgets`  | `tessera.widgets`  | All widgets                                                                                 |
+| `tessera-snapshot` | `tessera.snapshot` | For tests: `assertSnapshot`, the `.snap` text format, diffs, `TerminalScreen`                |
 
-Each module depends on the one above it with `api`, so depending on `tessera-widgets` gives you everything.
+Each module depends on the one above it with `api`, so depending on `tessera-widgets` gives you everything an app
+needs. `tessera-snapshot` builds on `tessera-ui` and is meant for test source sets.
 The library targets `macosArm64`, `macosX64`, `linuxX64` and `linuxArm64`.
 
 ## Quick start
@@ -126,8 +129,8 @@ kotlin {
 ### Using from Maven Central
 
 Releases go to Maven Central under the group `io.github.pyrlyn`, one artifact per module (`tessera-core`,
-`tessera-terminal`, `tessera-ui`, `tessera-widgets`). The first release is `0.1.0-rc.3`; it is not published yet.
-Depending on `tessera-widgets` brings in every module:
+`tessera-terminal`, `tessera-ui`, `tessera-widgets`, `tessera-snapshot`). The first release is `0.1.0-rc.3`; it is not published yet.
+Depending on `tessera-widgets` brings in every module but `tessera-snapshot`:
 
 ```kotlin
 // build.gradle.kts of a Kotlin Multiplatform project
@@ -200,7 +203,7 @@ state with the accent or the cursor, error states and tones in their colours, ev
 - [Widgets](docs/widgets.md): the catalog
 - [Theming](docs/theming.md): portable colors, `Theme`, `Intent`, fallbacks, environment variables
 - [Custom widgets](docs/custom-widgets.md): writing your own `Node`
-- [Testing](docs/testing.md): `UiTester`, snapshots, buffer export
+- [Testing](docs/testing.md): `UiTester`, snapshot tests, buffer export
 - [Architecture](docs/architecture.md): modules, the rendering and input pipelines, the terminal backend
 
 ## Running the examples
