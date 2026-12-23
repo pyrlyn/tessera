@@ -12,7 +12,10 @@ tessera-terminal  Terminal interface, POSIX backend, input decoder, frame render
 tessera-core      Cell buffer, Canvas, Style/Color, text width, glyphs, exporters (text, ANSI, JSON, SVG)
 ```
 
-Each module depends on the one below it with `api`, so depending on `tessera-widgets` gives you all four.
+`tessera-snapshot` stands beside `tessera-widgets`, on top of `tessera-ui`: snapshot files, their comparison and
+`TerminalScreen`, which turns terminal output back into a buffer. Apps use it in their tests only.
+
+Each module depends on the one below it with `api`, so depending on `tessera-widgets` gives you the four above.
 You can stop at any level: `tessera-core` alone renders buffers to strings or SVG, and `tessera-core` plus
 `tessera-terminal` is enough for a program that draws its own frames (see [below](#using-the-lower-layers)).
 

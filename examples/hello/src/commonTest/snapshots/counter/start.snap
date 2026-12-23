@@ -1,0 +1,39 @@
+tessera-snapshot 1
+size 44x11
+cursor hidden
+
+screen
+|                                            |
+|    ╭─ Hello, Tessera ─────────────────╮    |
+|    │       You clicked 0 times        │    |
+|    │                                  │    |
+|    │    › +1 ‹  [ Reset ]   Quit      │    |
+|    │                                  │    |
+|    │ Tab moves focus · Enter presses  │    |
+|    │            · q quits             │    |
+|    ╰──────────────────────────────────╯    |
+|                                            |
+|                                            |
+
+styles
+|............................................|
+|....aa.bbbbbb.bbbbbbb.aaaaaaaaaaaaaaaaaa....|
+|....a.......ccc.ccccccc.c.ccccc........a....|
+|....a..................................a....|
+|....a....deffed..g.ggggg.g...hhhh......a....|
+|....a..................................a....|
+|....a.ggg.ggggg.ggggg.g.ggggg.ggggggg..a....|
+|....a............g.g.ggggg.............a....|
+|....aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa....|
+|............................................|
+|............................................|
+
+legend
+a fg=magenta
+b fg=magenta bold
+c bold
+d fg=black bg=magenta bold
+e bg=magenta
+f fg=black bg=magenta bold underline
+g fg=bright-black
+h fg=red
