@@ -20,8 +20,9 @@ there is no JVM target.
 
 ## What is in the repository
 
-- Four library modules, `tessera-core`, `tessera-terminal`, `tessera-ui` and `tessera-widgets`, each
-  building on the previous one. See [[Modules]].
+- Five library modules: `tessera-core`, `tessera-terminal`, `tessera-ui` and `tessera-widgets`, each
+  building on the previous one, and `tessera-snapshot` for snapshot tests, on top of `tessera-ui`. See
+  [[Modules]].
 - Six example apps under [examples](../examples): `hello`, `dashboard`, `gallery`, `deploy`, `files` and
   `uikit`.
 - Scripts under [tools](../tools) that regenerate the screenshots, smoke-test the real terminal backend in a
@@ -36,7 +37,7 @@ there is no JVM target.
   build (see the README and [[getting-started|Getting started]]).
 - The widget set listed in [[widgets|Widgets]] is implemented, with tests in `tessera-widgets` and in
   `examples/uikit`.
-- Apps run in a real terminal through the POSIX or the Windows backend, or headlessly: `UiTester` for tests and the
+- Apps run in a real terminal through the POSIX or the Windows backend, or headlessly: `UiTester` and snapshot tests, and the
   snapshot flags of every app that passes its arguments to `runApp`. See [[testing|Testing]].
 
 ## Dependencies and related projects

@@ -19,15 +19,19 @@ tessera-terminal  Terminal interface, POSIX and Windows backends, input decoder,
 tessera-core      Cell buffer, Canvas, Style/Color, text width, glyphs, exporters (text, ANSI, JSON, SVG)
 ```
 
-Each module depends on the one below it with `api`, so depending on `tessera-widgets` gives you all four.
+`tessera-snapshot` stands beside `tessera-widgets`, on top of `tessera-ui`: snapshot files, their comparison and
+`TerminalScreen`, which turns terminal output back into a buffer. Apps use it in their tests only.
+
+Each module depends on the one below it with `api`, so depending on `tessera-widgets` gives you the four above.
 You can stop at any level: `tessera-core` alone renders buffers to strings or SVG, and `tessera-core` plus
 `tessera-terminal` is enough for a program that draws its own frames (see [below](#using-the-lower-layers)).
 
 Everything is Kotlin/Native for macOS, Linux and Windows (`macosArm64`, `macosX64`, `linuxX64`, `linuxArm64`,
-`mingwX64`). The only platform code is the terminal backend. For macOS and Linux it is a small C file
+`mingwX64`). The only platform code of an app is the terminal backend. For macOS and Linux it is a small C file
 (cinterop `tty.def`) for termios, signals and `poll`, whose bindings use only ints and byte pointers so they
 work in the shared `posixMain` source set. For Windows it is a few C files for the console API (cinterop
-`win_console.def`). The rest is common Kotlin.
+`win_console.def`). `tessera-snapshot` has platform code of its own for reading and writing files. The rest is
+common Kotlin.
 
 ## Output: from state to terminal
 
