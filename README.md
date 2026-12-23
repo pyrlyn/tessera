@@ -193,6 +193,7 @@ state with the accent or the cursor, error states and tones in their colours, ev
 
 ## Documentation
 
+- [Home](docs/Home.md): the map of all notes; `docs/` is an Obsidian vault
 - [Getting started](docs/getting-started.md): toolchain, your first app, running it, snapshot mode
 - [Concepts](docs/concepts.md): the frame cycle, state, identity, timers, quitting
 - [Layout](docs/layout.md): containers, `Modifier`, sizing rules, worked examples
