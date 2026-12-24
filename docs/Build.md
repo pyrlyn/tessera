@@ -77,7 +77,11 @@ The repository has no separate lint or format task; `kotlin.code.style=official`
 ## CI
 
 [.github/workflows/ci.yml](../.github/workflows/ci.yml) runs on pull requests to `main` and on pushes to
-`main` with Temurin JDK 21. It has two jobs. The first runs on `ubuntu-latest`: one Gradle invocation compiles the common metadata of the
+`main` with Temurin JDK 21. A pull request starts it once, when it is opened, reopened or marked ready for
+review; drafts and later pushes start nothing. To run it for the last commit, comment `/ci` or `run ci` on
+the pull request ([ci-command.yml](../.github/workflows/ci-command.yml)).
+
+It has two test jobs. The first runs on `ubuntu-latest`: one Gradle invocation compiles the common metadata of the
 five library modules and runs the `linuxX64` tests:
 
 ```sh
@@ -98,7 +102,7 @@ five library modules and runs the `linuxX64` tests:
 
 It then compiles and runs the C tests of the Windows console layer that need no Windows.
 
-The second job runs on `windows-latest`: the console mode probe in a console window of its own (see
+The second job starts only if the first one passed and runs on `windows-latest`: the console mode probe in a console window of its own (see
 [[windows-console-modes|Windows console modes]]), the `mingwX64` tests of the same modules, and
 `tools/conpty_smoke.py` on the `hello` example.
 
