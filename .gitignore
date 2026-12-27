@@ -13,3 +13,4 @@ local.properties
 # Obsidian (the vault settings in .obsidian/app.json are tracked)
 .obsidian/workspace*.json
 .obsidian/cache
+ci/cue/.deps/
