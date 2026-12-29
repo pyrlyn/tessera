@@ -1,11 +1,4 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
-    <img src="assets/logo.svg" alt="tessera logo" width="96" height="96">
-  </picture>
-</p>
-
-# Tessera
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg"><img src="assets/logo.svg" width="32" height="32" align="absmiddle" alt=""></picture> Tessera</h1>
 
 Tessera is a terminal UI library for Kotlin/Native. You describe the screen with a small Kotlin DSL
 (rows, columns, boxes, widgets) and Tessera handles layout, focus, keyboard and mouse input, and output
