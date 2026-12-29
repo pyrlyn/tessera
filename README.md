@@ -1,3 +1,6 @@
+> [!WARNING]
+> **In development.** This project has no stable release yet.
+
 # Tessera
 
 Tessera is a terminal UI library for Kotlin/Native. You describe the screen with a small Kotlin DSL
