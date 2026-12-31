@@ -5,6 +5,7 @@ import tessera.core.Color
 import tessera.core.Position
 import tessera.core.Style
 import tessera.terminal.HeadlessTerminal
+import tessera.terminal.TerminalModes
 import tessera.ui.testing.UiTester
 
 /**
@@ -75,10 +76,13 @@ public fun UiTester.snapshot(): Snapshot {
     return Snapshot(screen, cursor)
 }
 
-/** What a real terminal of the current size would show after everything the app has written. */
+/**
+ * What a real terminal of the current size would show after everything the app has written. After
+ * [HeadlessTerminal.stop] this is still the app's last screen, not the shell's that comes back with it.
+ */
 public fun HeadlessTerminal.snapshot(): Snapshot {
     val screen = TerminalScreen(size().width, size().height)
-    screen.feed(output)
+    screen.feed(if (started) output else output.removeSuffix(TerminalModes.leave(options)))
     return screen.snapshot()
 }
 
