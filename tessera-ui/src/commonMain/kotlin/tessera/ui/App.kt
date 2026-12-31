@@ -10,6 +10,7 @@ import tessera.terminal.Capabilities
 import tessera.terminal.InlineScreen
 import tessera.terminal.KeyBinding
 import tessera.terminal.KeyEvent
+import tessera.terminal.KeyEventKind
 import tessera.terminal.MouseMode
 import tessera.terminal.ResizeEvent
 import tessera.terminal.Terminal
@@ -149,6 +150,8 @@ private class App(val terminal: Terminal, val config: AppConfig, content: Ui.() 
     private fun handle(event: tessera.terminal.Event) {
         when {
             event is ResizeEvent -> renderer.invalidate()
+            // Only the press of a quit or suspend key counts; the UI does not take releases either.
+            event is KeyEvent && event.kind == KeyEventKind.Release -> {}
             event is KeyEvent && quitKeys.any { it.matches(event) } -> runtime.quit()
             // The suspend key goes to the UI first, so a text field can use Ctrl+Z for undo.
             event is KeyEvent && suspendKey?.matches(event) == true -> if (!runtime.dispatch(event)) {
