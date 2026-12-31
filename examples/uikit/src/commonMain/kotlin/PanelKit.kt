@@ -53,7 +53,10 @@ private fun diffRows(sideBySide: Boolean) = if (sideBySide) {
     )
 }
 
-/** States of the cards and panels for transcript-style screens. */
+/**
+ * States of the cards and panels for transcript-style screens. The Pyrlyn TUI Kit in Figma has no component sets
+ * for them yet, so they are not part of [allCells] and are not exported; the browser shows them.
+ */
 fun panelKit(): List<KitCell> = kit {
     category("Panels") {
         component("Rail card", "railCard(\"bash\", phase, output, subject = \"make\", footer = Line(\"✓ 2 KB\"))", "One unit of work against a rail; long output folds, a running card spins.") {

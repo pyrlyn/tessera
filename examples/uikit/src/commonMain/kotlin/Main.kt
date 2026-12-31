@@ -9,11 +9,16 @@ import tessera.widgets.keyHints
 import tessera.widgets.list
 import tessera.ui.ScrollState
 
-/** All kit cells, in the order of the Figma page. */
-fun allCells(): List<KitCell> {
-    val order = listOf("Foundations", "Inputs", "Collections", "Navigation", "Display", "Panels", "Overlays")
-    return (coreKit() + extraKit() + panelKit()).sortedBy { order.indexOf(it.category) } // stable: keeps component order
-}
+private val CATEGORIES = listOf("Foundations", "Inputs", "Collections", "Navigation", "Display", "Panels", "Overlays")
+
+/** All cells of the Figma kit, in the order of its page. */
+fun allCells(): List<KitCell> = inPageOrder(coreKit() + extraKit())
+
+/** What the browser shows: the Figma kit and the panels, which the Figma kit does not have yet. */
+fun browserCells(): List<KitCell> = inPageOrder(coreKit() + extraKit() + panelKit())
+
+private fun inPageOrder(cells: List<KitCell>): List<KitCell> =
+    cells.sortedBy { CATEGORIES.indexOf(it.category) } // stable: keeps component order
 
 /**
  * The UI kit: every control in each of its states.
@@ -37,7 +42,7 @@ fun main(args: Array<String>) {
         }
         return
     }
-    val cells = allCells()
+    val cells = browserCells()
     val names = cells.map { it.category + " / " + it.component }.distinct()
     runApp(args, AppConfig(title = "Tessera UI kit", mouse = MouseMode.Motion)) {
         val nav = remember { ListState() }
