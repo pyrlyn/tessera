@@ -156,6 +156,8 @@ table above holds, with these differences:
 | SIGTERM, SIGHUP, SIGINT | Ctrl+Break, closing the window, logging off and shutting down. After a close, Windows ends the process within about five seconds, finished or not |
 | A repeated signal ends a hung app | A repeated Ctrl+Break does |
 | Suspend and resume | Not available: Windows has no job control, so the suspend key does nothing |
+| Kitty keyboard flags | The same sequences are written. Windows Terminal supports the protocol from version 1.25; the classic console window and older versions may ignore them, and the keys then arrive in the legacy encoding |
+| An inline screen scrolls once per inserted block | It scrolls with line feeds, because the console drops lines that a scroll command moves off the top (`Capabilities.scrollUpSavesLines` is false) |
 
 How the console modes are saved and restored is in [[windows-console-modes|Windows console modes]].
 
@@ -237,7 +239,8 @@ try {
   (DECSTBM `CSI 1;top r`, then `CSI n S`): one scroll per inserted block, the region itself is not repainted,
   and the rows that leave the top of the screen go into the terminal's scrollback. While the region is not at
   the bottom yet it moves down instead (`CSI n T` over the region and the rows below it). Trailing blanks are
-  not written, so copied lines have no trailing spaces.
+  not written, so copied lines have no trailing spaces. On a terminal whose scroll command does not save lines
+  (`Capabilities.scrollUpSavesLines` is false, as on Windows) the rows scroll with one line feed each instead.
 - **Resizing.** A dragged window sends a burst of size changes. `poll` swallows them and waits until the size
   has held still for 16 ms; then it asks for the cursor again, since the terminal moved the cursor along with
   its line, clears the old region from where it is now and builds a new one there. Until then nothing is drawn

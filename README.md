@@ -171,6 +171,7 @@ See [Getting started](docs/getting-started.md) for the imports and a walkthrough
 | Collections | `list`, `table`, `tree`, `tabs`, `logView` |
 | Navigation  | `breadcrumbs`, `pagination`, `collapsible`, `link` |
 | Display     | `text`, `progressBar`, `gauge`, `sparkline`, `barChart`, `spinner`, `badge`, `divider`, `stepper`, `kbd`, `statusBar`, `keyHints` |
+| Cards and panels | `railCard`, `statusLine`, `notice`, `banner`, `checklist`, `keyChoices`, `picker`, `diffBlock` |
 | Overlays    | `dialog`, `confirmDialog`, `menu`, `menuBar`, `commandPalette`, `toasts` |
 
 The [widget catalog](docs/widgets.md) shows the signature, keys, mouse support and an example for each.

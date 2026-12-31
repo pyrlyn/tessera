@@ -56,11 +56,16 @@ output.
 - [Events.kt](../tessera-terminal/src/commonMain/kotlin/tessera/terminal/Events.kt): `Event` and its
   types (`KeyEvent`, `MouseEvent`, `PasteEvent`, `ResizeEvent`, `FocusEvent`) and `KeyBinding`.
 - [Terminal.kt](../tessera-terminal/src/commonMain/kotlin/tessera/terminal/Terminal.kt): the `Terminal`
-  interface, `TerminalOptions`, `MouseMode` and `Capabilities`.
+  interface, `TerminalOptions`, `KittyKeyboard`, `TerminalModes` (the sequences that apply the options and undo
+  them), `MouseMode` and `Capabilities`.
 - [InputDecoder.kt](../tessera-terminal/src/commonMain/kotlin/tessera/terminal/InputDecoder.kt):
   `InputDecoder`, from input bytes to events.
 - [FrameRenderer.kt](../tessera-terminal/src/commonMain/kotlin/tessera/terminal/FrameRenderer.kt):
-  `FrameRenderer`, which diffs a buffer against the previous frame and produces the bytes to write.
+  `FrameRenderer`, which diffs a buffer against the previous frame and produces the bytes to write, and
+  `Hyperlinks`.
+- [InlineScreen.kt](../tessera-terminal/src/commonMain/kotlin/tessera/terminal/InlineScreen.kt):
+  `InlineScreen`, a live region on the main screen with finished lines printed above it. See
+  [[architecture#Inline mode|Inline mode]].
 - [HeadlessTerminal.kt](../tessera-terminal/src/commonMain/kotlin/tessera/terminal/HeadlessTerminal.kt):
   `HeadlessTerminal`, an in-memory `Terminal`.
 - [Platform.kt](../tessera-terminal/src/commonMain/kotlin/tessera/terminal/Platform.kt): the `expect`
@@ -81,6 +86,9 @@ output.
 Depends on: `tessera-core`. Tests:
 [InputDecoderTest.kt](../tessera-terminal/src/commonTest/kotlin/tessera/terminal/InputDecoderTest.kt),
 [KeyBindingTest.kt](../tessera-terminal/src/commonTest/kotlin/tessera/terminal/KeyBindingTest.kt),
+[KittyKeyboardTest.kt](../tessera-terminal/src/commonTest/kotlin/tessera/terminal/KittyKeyboardTest.kt),
+[TerminalModesTest.kt](../tessera-terminal/src/commonTest/kotlin/tessera/terminal/TerminalModesTest.kt),
+[InlineScreenTest.kt](../tessera-terminal/src/commonTest/kotlin/tessera/terminal/InlineScreenTest.kt),
 [PosixPlatformTest.kt](../tessera-terminal/src/posixTest/kotlin/tessera/terminal/PosixPlatformTest.kt),
 [WindowsPlatformTest.kt](../tessera-terminal/src/mingwX64Test/kotlin/tessera/terminal/WindowsPlatformTest.kt),
 [WindowsTerminalTest.kt](../tessera-terminal/src/mingwX64Test/kotlin/tessera/terminal/WindowsTerminalTest.kt) and
@@ -111,7 +119,8 @@ Package `tessera.ui`. The DSL, the node tree, layout, state, focus and input rou
   tests. See [[testing|Testing]].
 
 Depends on: `tessera-terminal`. Tests:
-[UiRuntimeTest.kt](../tessera-ui/src/commonTest/kotlin/tessera/ui/UiRuntimeTest.kt).
+[UiRuntimeTest.kt](../tessera-ui/src/commonTest/kotlin/tessera/ui/UiRuntimeTest.kt) and
+[InlineAppTest.kt](../tessera-ui/src/commonTest/kotlin/tessera/ui/InlineAppTest.kt).
 
 ## tessera-widgets
 
@@ -161,7 +170,7 @@ Each directory under [examples](../examples) with a `build.gradle.kts` is an app
 
 Two examples have tests, and CI runs both. Those of `uikit`
 ([examples/uikit/src/commonTest/kotlin](../examples/uikit/src/commonTest/kotlin)) check the kit against the
-Figma file and the keyboard flow. Those of `hello`
+Figma file, the panels, which that file does not have yet, and the keyboard flow. Those of `hello`
 ([examples/hello/src/commonTest](../examples/hello/src/commonTest)) compare its screens with saved snapshots.
 
 ## build-logic

@@ -189,7 +189,7 @@ moves the pointer.
 The legacy key encoding cannot tell Ctrl+Enter, Shift+Enter or Alt+Enter from Enter on most terminals, and a lone
 Escape from the start of a sequence. Terminals that speak the
 [kitty keyboard protocol](https://sw.kovidgoyal.net/kitty/keyboard-protocol/) (kitty, Ghostty, WezTerm, foot,
-recent iTerm2 and others) report such keys unambiguously once asked to:
+recent iTerm2, Windows Terminal from 1.25 and others) report such keys unambiguously once asked to:
 
 ```kotlin
 runApp(args, AppConfig(kittyKeyboardFlags = KittyKeyboard.DISAMBIGUATE_ESCAPE_CODES)) { … }
