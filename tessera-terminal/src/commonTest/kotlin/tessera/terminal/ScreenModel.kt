@@ -4,9 +4,10 @@ package tessera.terminal
  * A small model of a terminal screen for tests: it interprets the output of a [HeadlessTerminal] (cursor moves,
  * erases, scrolling regions, line feeds) and keeps the lines that scroll off the top of the screen, the way
  * xterm does when the scrolling region starts at the first row. Every character takes one cell; colors, modes
- * and OSC strings are ignored.
+ * and OSC strings are ignored. With [scrollUpSavesLines] off, SU drops the rows it scrolls off the screen, the way
+ * the Windows console does; line feeds still save them.
  */
-class ScreenModel(var width: Int, var height: Int) {
+class ScreenModel(var width: Int, var height: Int, private val scrollUpSavesLines: Boolean = true) {
     val scrollback = ArrayList<String>()
     private var rows = ArrayList(List(height) { blank() })
     var cursorX = 0
@@ -67,11 +68,11 @@ class ScreenModel(var width: Int, var height: Int) {
         if (cursorY == marginBottom) scrollUp(1) else if (cursorY < height - 1) cursorY++
     }
 
-    private fun scrollUp(n: Int) {
+    private fun scrollUp(n: Int, save: Boolean = true) {
         scrolls++
         repeat(n) {
             val gone = rows.removeAt(marginTop)
-            if (marginTop == 0) scrollback += gone.concatToString().trimEnd()
+            if (save && marginTop == 0) scrollback += gone.concatToString().trimEnd()
             rows.add(marginBottom, blank())
         }
     }
@@ -119,7 +120,7 @@ class ScreenModel(var width: Int, var height: Int) {
                 cursorX = 0
                 cursorY = 0
             }
-            'S' -> scrollUp(arg(0, 1))
+            'S' -> scrollUp(arg(0, 1), scrollUpSavesLines)
             'T' -> scrollDown(arg(0, 1))
         }
     }

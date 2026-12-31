@@ -100,6 +100,11 @@ public data class Capabilities(
     public val unicode: Boolean,
     /** Whether the terminal supports synchronized output (mode 2026); unknown terminals ignore it safely. */
     public val synchronizedOutput: Boolean = true,
+    /**
+     * Whether rows that a scroll command (SU, `CSI n S`) moves off the top of the screen go into the scrollback.
+     * The Windows console and Windows Terminal drop them; there [InlineScreen] scrolls with line feeds instead.
+     */
+    public val scrollUpSavesLines: Boolean = true,
 ) {
     public companion object {
         /** Every feature, 24-bit color. */

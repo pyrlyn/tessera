@@ -48,6 +48,7 @@ import platform.windows.SetStdHandle
 import platform.windows.TRUE
 import platform.windows.WCHARVar
 import platform.windows.WriteConsoleInputW
+import tessera.core.Line
 
 /** Runs [WindowsTerminal] on a real console: the test process gives itself a new one. */
 @OptIn(ExperimentalForeignApi::class)
@@ -123,6 +124,31 @@ class WindowsTerminalTest {
             val size = terminal.size()
             console.resizeWindow(size.width - 10, size.height - 5)
             assertEquals(ResizeEvent(size.width - 10, size.height - 5), terminal.poll(3000))
+        }
+    }
+
+    @Test
+    fun kittyKeysArriveAsEvents() = withConsole { console ->
+        console.session { terminal ->
+            "\u001b[13;5u\u001b[27u".forEach { console.key(0, it) }
+            assertEquals(
+                listOf(KeyEvent.of(KeyCode.Enter, ctrl = true), KeyEvent.of(KeyCode.Escape)),
+                List(2) { terminal.poll(2000) },
+            )
+        }
+    }
+
+    @Test
+    fun anInlineRegionStartsAtTheCursorAndPrintsAboveItself() = withConsole { console ->
+        console.session(TerminalOptions(alternateScreen = false)) { terminal ->
+            terminal.write("\u001b[3;1H")
+            val screen = InlineScreen(terminal, rows = 2)
+            screen.start(timeoutMillis = 2000)
+            assertEquals(2, screen.area.y)
+            screen.insertAbove(listOf(Line("above")))
+            assertEquals(3, screen.area.y)
+            assertEquals("above", console.text(x = 0, y = 2, length = 5))
+            screen.stop()
         }
     }
 

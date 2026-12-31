@@ -12,9 +12,15 @@ import tessera.core.Rect
 
 class InlineScreenTest {
     /** A headless terminal, the screen model its output drives, and a clock the test moves. */
-    private class Rig(width: Int, height: Int, cursorRow: Int?, val rows: Int = 3) {
-        val terminal = HeadlessTerminal(width, height, quitWhenIdle = false)
-        val model = ScreenModel(width, height)
+    private class Rig(
+        width: Int,
+        height: Int,
+        cursorRow: Int?,
+        val rows: Int = 3,
+        capabilities: Capabilities = Capabilities.Full,
+    ) {
+        val terminal = HeadlessTerminal(width, height, capabilities, quitWhenIdle = false)
+        val model = ScreenModel(width, height, capabilities.scrollUpSavesLines)
         var now = 0L
         val screen = InlineScreen(terminal, { rows }, { now })
         private var seen = 0
@@ -134,6 +140,17 @@ class InlineScreenTest {
         rig.draw("live")
         (1..8).forEach { rig.insert("line $it") }
         assertEquals((1..8).map { "line $it" } + "live", rig.model.transcript)
+    }
+
+    @Test
+    fun linesReachTheScrollbackWhereScrollUpDropsThem() {
+        val rig = Rig(20, 5, cursorRow = 4, rows = 2, Capabilities.Full.copy(scrollUpSavesLines = false))
+        rig.draw("live", "cursor")
+        (1..4).forEach { rig.insert("line $it") }
+        rig.insert("a", "b", "c", "d", "e")
+        val expected = (1..4).map { "line $it" } + listOf("a", "b", "c", "d", "e")
+        assertEquals(expected + listOf("live", "cursor"), rig.model.transcript)
+        assertEquals(listOf("live", "cursor"), rig.model.lines.takeLast(2), "the region stays where it is")
     }
 
     @Test

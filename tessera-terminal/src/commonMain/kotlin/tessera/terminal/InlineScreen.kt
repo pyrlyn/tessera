@@ -45,7 +45,8 @@ import tessera.core.Style
  *
  * Lines above the region are inserted with scrolling regions (DECSTBM): one inserted block scrolls the rows
  * above the region once and is written into the rows that freed up, without repainting the region. While the
- * region is not yet at the bottom of the screen it moves down instead.
+ * region is not yet at the bottom of the screen it moves down instead. A terminal without
+ * [Capabilities.scrollUpSavesLines] gets a line feed per inserted row in place of that one scroll.
  *
  * @param rows the height of the live region for a terminal size; it is clamped to the screen.
  * @param clock milliseconds on a monotonic clock; injectable for tests.
@@ -268,7 +269,13 @@ public class InlineScreen(
     /** Scrolls the rows above the region up once and writes the next rows of [lines] into the freed rows. */
     private fun scrollAbove(out: StringBuilder, lines: Buffer, from: Int, links: Hyperlinks?): Int {
         val n = minOf(lines.height - from, top)
-        out.append(margins(0, top)).append("\u001b[").append(n).append('S').append(RESET_MARGINS)
+        out.append(margins(0, top))
+        if (terminal.capabilities.scrollUpSavesLines) {
+            out.append("\u001b[").append(n).append('S')
+        } else {
+            out.append(moveTo(top - 1, 0)).append("\n".repeat(n))
+        }
+        out.append(RESET_MARGINS)
         for (k in 0 until n) writeRow(out, lines, from + k, top - n + k, links)
         return n
     }

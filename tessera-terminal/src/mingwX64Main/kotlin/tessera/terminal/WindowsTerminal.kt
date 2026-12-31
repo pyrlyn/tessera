@@ -31,7 +31,7 @@ import tessera.terminal.win.tessera_win_write
  */
 @OptIn(ExperimentalForeignApi::class)
 public class WindowsTerminal : Terminal {
-    override val capabilities: Capabilities = windowsCapabilities()
+    override val capabilities: Capabilities = windowsCapabilities().copy(scrollUpSavesLines = false)
 
     private var decoder = InputDecoder()
     private val queue = ArrayDeque<Event>()
