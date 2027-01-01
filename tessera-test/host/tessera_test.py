@@ -50,14 +50,92 @@ def command_args(argv):
     return [str(binary), *map(str, argv[1:])]
 
 
+def _child_exited(process):
+    """Observe POSIX exit without reaping the session leader (and recycling its PID/PGID)."""
+    if os.name != "posix":
+        return process.poll() is not None
+    if process.returncode is not None:
+        raise RuntimeError("CLI child was reaped before process-group cleanup")
+    if callable(getattr(os, "waitid", None)):
+        status = os.waitid(os.P_PID, process.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+        if status is None or status.si_pid == 0:
+            return False
+        if status.si_pid != process.pid:
+            raise RuntimeError("Cannot verify the owned CLI process")
+        return True
+
+    # Python before 3.13 on macOS lacks waitid. Inspect only our direct child,
+    # without consuming its wait status; never trust a missing/reparented PID.
+    probe = subprocess.run(
+        ["/bin/ps", "-p", str(process.pid), "-o", "pid=,ppid=,state="],
+        capture_output=True, text=True, encoding="ascii", env={"LC_ALL": "C"},
+        timeout=2, check=True,
+    )
+    fields = probe.stdout.split()
+    if len(fields) != 3 or fields[:2] != [str(process.pid), str(os.getpid())]:
+        raise RuntimeError("Cannot verify the owned CLI process")
+    return fields[2].startswith("Z")
+
+
 def _kill(process):
-    if os.name == "posix":
-        # Own session only; never signal the caller's terminal/process group.
-        with contextlib.suppress(ProcessLookupError):
+    if os.name != "posix":
+        if process.poll() is None:
+            process.kill()
+        process.wait(timeout=5)
+        return
+
+    # Keep the direct session leader waitable until every destructive group
+    # signal has completed. A reaped PID can be reused by an unrelated group.
+    try:
+        _child_exited(process)
+    except Exception:
+        # If ownership cannot be verified, clean the direct Popen child only.
+        # Do not send a group signal or pretend group cleanup was successful.
+        try:
+            if process.returncode is None:
+                process.kill()
+        finally:
+            process.wait(timeout=5)
+        raise
+
+    denied = None
+    try:
+        try:
             os.killpg(process.pid, signal.SIGKILL)
-    elif process.poll() is None:
-        process.kill()
-    process.wait(timeout=5)
+        except ProcessLookupError:
+            if not _child_exited(process):
+                with contextlib.suppress(ProcessLookupError):
+                    os.kill(process.pid, signal.SIGKILL)
+        except PermissionError:
+            # Darwin can return EPERM for a group containing only zombies.
+            # Retry while the group's leader PID is still reserved. If needed,
+            # kill the direct child, not an arbitrary process in our group.
+            if not _child_exited(process):
+                try:
+                    os.kill(process.pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    # Group retry and bounded wait must still establish cleanup.
+                    pass
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            except PermissionError as exc:
+                denied = exc
+    finally:
+        process.wait(timeout=5)
+
+    if denied is not None:
+        # Reaping a zombie-only group may finally remove it. This probe is
+        # non-destructive: never kill a group using a now-recyclable PID.
+        try:
+            os.killpg(process.pid, 0)
+        except ProcessLookupError:
+            return
+        except PermissionError:
+            pass
+        # A remaining or reused group is not evidence of successful cleanup.
+        raise denied
 
 
 def run_cli(argv, *, stdin=b"", env=None, timeout=10.0, max_output=MAX_OUTPUT):
@@ -83,8 +161,7 @@ def run_cli(argv, *, stdin=b"", env=None, timeout=10.0, max_output=MAX_OUTPUT):
                 while True:
                     if any(os.fstat(stream.fileno()).st_size > max_output for stream in (out, err)):
                         raise RuntimeError("CLI output exceeds the configured limit")
-                    status = process.poll()
-                    if status is not None:
+                    if _child_exited(process):
                         break
                     remaining = deadline - time.monotonic()
                     if remaining <= 0:
@@ -95,10 +172,10 @@ def run_cli(argv, *, stdin=b"", env=None, timeout=10.0, max_output=MAX_OUTPUT):
                 stdout, stderr = out.read(max_output + 1), err.read(max_output + 1)
                 if len(stdout) > max_output or len(stderr) > max_output:
                     raise RuntimeError("CLI output exceeds the configured limit")
-                return CliResult(stdout, stderr, status)
             finally:
-                # Also terminate leftover children in our POSIX group after a normal parent exit.
+                # Terminate leftover children before reaping our POSIX group leader.
                 _kill(process)
+            return CliResult(stdout, stderr, process.returncode)
 
 
 def open_terminal(argv, **options):

@@ -75,7 +75,13 @@ are resolved before the isolated temporary working directory is created.
 code (negative for a POSIX signal), takes explicit stdin and env overrides,
 enforces a deadline and per-stream output limit, and cleans up the temporary
 directory and direct child. POSIX process groups are also killed on failure/exit,
-with the direct child reaped by the adapter. Windows CLI cleanup does not promise to reap detached descendants.
+with the direct child reaped only after destructive group signals. Exit is
+observed without reaping via `waitid(WNOWAIT)` or, on older macOS Python where
+that API is absent, the system's `/bin/ps` verifies the direct child and its
+zombie state. A denied group signal is retried while the leader PID is still
+reserved; after reaping only a non-destructive absence check is allowed.
+Persistent or ambiguous cleanup failure is reported, never treated as success.
+Windows CLI cleanup does not promise to reap detached descendants.
 Host adapters are **not a security sandbox** for arbitrary untrusted binaries:
 run only your own test executables in an isolated runner.
 
