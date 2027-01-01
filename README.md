@@ -135,7 +135,7 @@ kotlin {
 ### Using from Maven Central
 
 Releases go to Maven Central under the group `io.github.pyrlyn`, one artifact per module (`tessera-core`,
-`tessera-terminal`, `tessera-ui`, `tessera-widgets`, `tessera-snapshot`, `tessera-cli`, `tessera-test`). The new CLI and test artifacts are not yet published.
+`tessera-terminal`, `tessera-ui`, `tessera-widgets`, `tessera-snapshot`, `tessera-cli`, `tessera-test`). Version `0.1.0-rc.4` is the next release candidate; these coordinates are usable from Maven Central only after publication has completed.
 Depending on `tessera-widgets` brings in the four UI modules:
 
 ```kotlin
@@ -145,7 +145,7 @@ repositories { mavenCentral() }
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.pyrlyn:tessera-widgets:0.1.0-rc.3")
+            implementation("io.github.pyrlyn:tessera-widgets:0.1.0-rc.4")
         }
     }
 }
