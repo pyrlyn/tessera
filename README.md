@@ -70,9 +70,10 @@ fun main(args: Array<String>) = runApp(args, AppConfig(title = "Greeter", mouse 
 | `tessera-ui`       | `tessera.ui`       | The `Ui` DSL, layout containers, `Modifier`, state, focus and input routing, `Theme`, `runApp`, `testing.UiTester` |
 | `tessera-widgets`  | `tessera.widgets`  | All widgets                                                                                 |
 | `tessera-snapshot` | `tessera.snapshot` | For tests: `assertSnapshot`, the `.snap` text format, diffs, `TerminalScreen`                |
+| `tessera-cli`      | `cli`              | Independent command model, parser, help, completion scripts, manpages |
+| `tessera-test`     | `tessera.test`     | Reusable test harness, terminal interaction and snapshot checks |
 
-Each module depends on the one above it with `api`, so depending on `tessera-widgets` gives you everything an app
-needs. `tessera-snapshot` builds on `tessera-ui` and is meant for test source sets.
+The first four UI modules form an `api` chain. `tessera-snapshot` builds on `tessera-ui`, and `tessera-test` builds on snapshot for tests. `tessera-cli` is independent of UI and terminal modules.
 The library targets `macosArm64`, `macosX64`, `linuxX64`, `linuxArm64` and `mingwX64` (Windows 10 1809 or later).
 
 ## Quick start
@@ -134,8 +135,8 @@ kotlin {
 ### Using from Maven Central
 
 Releases go to Maven Central under the group `io.github.pyrlyn`, one artifact per module (`tessera-core`,
-`tessera-terminal`, `tessera-ui`, `tessera-widgets`, `tessera-snapshot`). The first release is `0.1.0-rc.3`; it is not published yet.
-Depending on `tessera-widgets` brings in every module but `tessera-snapshot`:
+`tessera-terminal`, `tessera-ui`, `tessera-widgets`, `tessera-snapshot`, `tessera-cli`, `tessera-test`). The new CLI and test artifacts are not yet published.
+Depending on `tessera-widgets` brings in the four UI modules:
 
 ```kotlin
 // build.gradle.kts of a Kotlin Multiplatform project

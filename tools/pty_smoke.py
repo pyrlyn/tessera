@@ -7,17 +7,10 @@ Build the binary first: ./gradlew :examples:hello:linkDebugExecutableMacosArm64
 Only the Python standard library is used.
 """
 
-import errno
-import fcntl
 import os
-import pty
-import select
 import signal
-import struct
-import subprocess
 import sys
 import tempfile
-import termios
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -27,103 +20,23 @@ ALT_ON = b"\x1b[?1049h"
 ALT_OFF = b"\x1b[?1049l"
 
 
-def set_size(fd, cols, rows):
-    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+# Use the same real PTY adapter exposed to executable tests.
+sys.path.insert(0, os.path.join(ROOT, "tessera-test", "host"))
+from tessera_posix import PtySession, set_size
+from tessera_test import ProcessTimeout, run_cli
+
+_sessions = []
 
 
-class Session:
-    """The binary running on the slave side of a pty; the test talks to the master side."""
-
-    def __init__(self, binary, cols=80, rows=24):
-        env = {
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "HOME": os.environ.get("HOME", "/"),
-            "TERM": "xterm-256color",
-            "LANG": "en_US.UTF-8",
-        }
-        pid, fd = pty.fork()
-        if pid == 0:
-            try:
-                set_size(0, cols, rows)
-                os.execve(binary, [binary], env)
-            finally:
-                os._exit(127)
-        self.pid = pid
-        self.fd = fd
-        self.output = bytearray()
-        self.status = None
-
-    def _read(self, timeout):
-        try:
-            ready, _, _ = select.select([self.fd], [], [], timeout)
-        except InterruptedError:
-            return True
-        if not ready:
-            return True
-        try:
-            data = os.read(self.fd, 65536)
-        except OSError as e:
-            if e.errno == errno.EIO:  # slave closed: the process is gone
-                return False
-            raise
-        if not data:
-            return False
-        self.output.extend(data)
-        return True
-
-    def _reap(self):
-        if self.status is None:
-            pid, status = os.waitpid(self.pid, os.WNOHANG)
-            if pid == self.pid:
-                self.status = status
-        return self.status is not None
-
-    def wait_for(self, needle, timeout=10.0):
-        deadline = time.monotonic() + timeout
-        while needle not in self.output:
-            if time.monotonic() > deadline:
-                raise AssertionError(f"timed out waiting for {needle!r}; output so far: {bytes(self.output[-500:])!r}")
-            if not self._read(0.05) or self._reap():
-                if needle in self.output:
-                    break
-                raise AssertionError(f"process ended before {needle!r} appeared; output: {bytes(self.output[-500:])!r}")
-
-    def settle(self, seconds=0.3):
-        """Keeps draining output for a while so the app can react."""
-        deadline = time.monotonic() + seconds
-        while time.monotonic() < deadline:
-            if not self._read(0.05):
-                break
-
-    def send(self, data):
-        """Writes input; returns False when the app already exited (the pty slave is closed)."""
-        try:
-            os.write(self.fd, data)
-            return True
-        except OSError as e:
-            if e.errno == errno.EIO and self._reap():
-                return False
-            raise
-
-    def wait_exit(self, timeout=5.0):
-        deadline = time.monotonic() + timeout
-        while not self._reap():
-            if time.monotonic() > deadline:
-                os.kill(self.pid, signal.SIGKILL)
-                os.waitpid(self.pid, 0)
-                raise AssertionError(f"process did not exit within {timeout}s; output tail: {bytes(self.output[-300:])!r}")
-            self._read(0.05)
-        # Drain whatever is still buffered in the pty.
-        while self._read(0.05):
-            pass
-        os.close(self.fd)
-        return self.status
+def Session(binary, cols=80, rows=24):
+    session = PtySession([binary], cols=cols, rows=rows)
+    _sessions.append(session)
+    return session
 
 
 def check_clean_exit(name, session, status):
     out = bytes(session.output)
-    assert os.WIFEXITED(status), f"{name}: process did not exit normally (status {status:#x})"
-    code = os.WEXITSTATUS(status)
+    code = status
     assert code == 0, f"{name}: exit status {code}; output tail: {out[-300:]!r}"
     assert ALT_ON in out, f"{name}: alternate screen was never entered"
     assert out.endswith(ALT_OFF), f"{name}: output does not end with leaving the alternate screen: {out[-120:]!r}"
@@ -172,7 +85,8 @@ def find_text(binary, needle, cols=80, rows=24):
     """Zero-based cell of [needle] in a headless snapshot of the app at the given size."""
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "screen.txt")
-        subprocess.run([binary, f"--snapshot={path}", f"--size={cols}x{rows}"], check=True)
+        result = run_cli([binary, f"--snapshot={path}", f"--size={cols}x{rows}"])
+        assert result.exit_code == 0, f"headless snapshot command failed: {result.stderr!r}"
         with open(path, encoding="utf-8") as f:
             lines = f.read().split("\n")
     for y, line in enumerate(lines):
@@ -283,9 +197,13 @@ def main():
         try:
             scenario(binary)
             print(f"PASS {scenario.__name__}")
-        except AssertionError as e:
+        except (AssertionError, OSError, ProcessTimeout) as e:
             failed += 1
             print(f"FAIL {scenario.__name__}: {e}")
+        finally:
+            for session in _sessions:
+                session.close()
+            _sessions.clear()
     print("all passed" if failed == 0 else f"{failed} failed")
     return 1 if failed else 0
 

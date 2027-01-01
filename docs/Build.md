@@ -28,7 +28,7 @@ Native binaries can be built and run on macOS, Linux and Windows. `kotlin.native
 
 ## Build layout
 
-- [settings.gradle.kts](../settings.gradle.kts) includes the five library modules and every directory
+- [settings.gradle.kts](../settings.gradle.kts) includes the seven library modules and every directory
   under `examples/` that has a `build.gradle.kts`.
 - [build-logic](../build-logic) holds two convention plugins. `tessera.library` sets up the five native
   targets, explicit API mode, `kotlin.test` and Maven Central publishing. `tessera.example` sets up a
@@ -82,7 +82,7 @@ review; drafts and later pushes start nothing. To run it for the last commit, co
 the pull request ([ci-command.yml](../.github/workflows/ci-command.yml)).
 
 It has two test jobs. The first runs on `ubuntu-latest`: one Gradle invocation compiles the common metadata of the
-five library modules and runs the `linuxX64` tests:
+seven library modules and runs the `linuxX64` tests:
 
 ```sh
 ./gradlew --no-daemon \
@@ -91,20 +91,28 @@ five library modules and runs the `linuxX64` tests:
   :tessera-ui:compileCommonMainKotlinMetadata \
   :tessera-widgets:compileCommonMainKotlinMetadata \
   :tessera-snapshot:compileCommonMainKotlinMetadata \
+  :tessera-cli:compileCommonMainKotlinMetadata \
+  :tessera-test:compileCommonMainKotlinMetadata \
   :tessera-core:linuxX64Test \
   :tessera-terminal:linuxX64Test \
   :tessera-ui:linuxX64Test \
   :tessera-widgets:linuxX64Test \
   :tessera-snapshot:linuxX64Test \
+  :tessera-cli:linuxX64Test \
+  :tessera-test:linuxX64Test \
   :examples:hello:linuxX64Test \
-  :examples:uikit:linuxX64Test
+  :examples:uikit:linuxX64Test \
+  :examples:test-harness:linkDebugExecutableLinuxX64 \
+  :examples:hello:linkDebugExecutableLinuxX64
+python3 -B -m unittest discover -s tessera-test/host/tests -v
+python3 -B tessera-test/host/native_e2e.py examples/test-harness/build/bin/linuxX64/debugExecutable/test-harness.kexe examples/hello/build/bin/linuxX64/debugExecutable/hello.kexe
 ```
 
 It then compiles and runs the C tests of the Windows console layer that need no Windows.
 
 The second job starts only if the first one passed and runs on `windows-latest`: the console mode probe in a console window of its own (see
 [[windows-console-modes|Windows console modes]]), the `mingwX64` tests of the same modules, and
-`tools/conpty_smoke.py` on the `hello` example.
+the test-module host suite and native harness, which retains the `tools/conpty_smoke.py` smoke test on the `hello` example.
 
 The macOS targets are not built in CI. Dependency updates are proposed by Renovate
 ([renovate.json](../renovate.json)).
