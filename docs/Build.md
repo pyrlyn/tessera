@@ -81,7 +81,7 @@ The repository has no separate lint or format task; `kotlin.code.style=official`
 review; drafts and later pushes start nothing. To run it for the last commit, comment `/ci` or `run ci` on
 the pull request ([ci-command.yml](../.github/workflows/ci-command.yml)).
 
-It has two test jobs. The first runs on `ubuntu-latest`: one Gradle invocation compiles the common metadata of the
+It has three test jobs. The first runs on `ubuntu-latest`: one Gradle invocation compiles the common metadata of the
 seven library modules and runs the `linuxX64` tests:
 
 ```sh
@@ -110,11 +110,13 @@ python3 -B tessera-test/host/native_e2e.py examples/test-harness/build/bin/linux
 
 It then compiles and runs the C tests of the Windows console layer that need no Windows.
 
-The second job starts only if the first one passed and runs on `windows-latest`: the console mode probe in a console window of its own (see
+The Windows job starts only if the Linux job passed and runs on `windows-latest`: the console mode probe in a console window of its own (see
 [[windows-console-modes|Windows console modes]]), the `mingwX64` tests of the same modules, and
 the test-module host suite and native harness, which retains the `tools/conpty_smoke.py` smoke test on the `hello` example.
 
-The macOS targets are not built in CI. Dependency updates are proposed by Renovate
+The independent macOS job starts after the Linux job and runs on the standard GitHub-hosted `macos-15` Apple Silicon runner. It verifies the actual host architecture, runs all seven modules' `macosArm64Test` suites and the existing example tests, links both native fixtures and runs the same real POSIX PTY harness with reviewed golden snapshots. To fit the standard runner, the Gradle invocation disables parallel project builds, uses at most two workers and caps its JVM heap at 3 GiB. All succeeded jobs are required by the manual result check. The Windows host uses real ConPTY smoke; its styled native live-frame comparison still requires renderer proof.
+
+`linuxArm64` and `macosX64` are supported publication targets, not claimed as runtime-tested by this CI. Release builds must still compile all published target artifacts, and no test success is inferred from cross-compilation. Dependency updates are proposed by Renovate
 ([renovate.json](../renovate.json)).
 
 ## Publishing

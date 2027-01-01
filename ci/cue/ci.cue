@@ -5,7 +5,7 @@ import (
 	shared "github.com/pyrlyn/ci/steps"
 )
 
-// Order: the Linux tests, then Windows; a failed job stops the rest. The repository has no linter.
+// Order: Linux tests, then independent Windows and macOS jobs. The repository has no linter.
 // A pull request starts CI once, when it is opened or marked ready for review; drafts and later
 // pushes start nothing. Comment `/ci` or `run ci` on the pull request to run it for the last commit
 // (ci-command.yml). `manual-result` copies the result of such a run to the commit.
@@ -27,7 +27,7 @@ workflows: ci: {
 		workflows: pipeline.#Generated
 		check: {
 			// Common metadata and the linuxX64 test executable can be built on Linux.
-			// macosArm64/macosX64 targets are skipped (kotlin.native.ignoreDisabledTargets=true).
+			// macosArm64/macosX64 cannot execute on Linux. macosArm64 runs in its own job.
 			// The mingwX64 tests run in the windows job.
 			if:                pipeline.#NotDraft
 			"runs-on":         "ubuntu-latest"
@@ -119,6 +119,36 @@ workflows: ci: {
 					"""
 			}]
 		}
-		"manual-result": pipeline.#ManualResult & {needs: ["workflows", "check", "windows"]}
+		macos: {
+			needs: ["workflows", "check"]
+			// Standard public GitHub-hosted Apple Silicon runner, not the user's Mac.
+			"runs-on":         "macos-15"
+			"timeout-minutes": 45
+			steps: [{
+				uses: shared.#Actions.checkout.ref
+				with: "persist-credentials": false
+			}, {
+				uses: shared.#Actions.setupJava.ref
+				with: {
+					distribution:   "temurin"
+					"java-version": "21"
+				}
+			}, {
+				name: "Verify the native Apple Silicon host"
+				run:  "test \"$(uname -s)\" = Darwin && test \"$(uname -m)\" = arm64"
+			}, {
+				name: "Run macosArm64 tests and build native terminal fixtures"
+				run: """
+					./gradlew --no-daemon --no-parallel --max-workers=2 '-Dorg.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8' :tessera-core:macosArm64Test :tessera-terminal:macosArm64Test :tessera-ui:macosArm64Test :tessera-widgets:macosArm64Test :tessera-snapshot:macosArm64Test :tessera-cli:macosArm64Test :tessera-test:macosArm64Test :examples:hello:macosArm64Test :examples:uikit:macosArm64Test :examples:hello:linkDebugExecutableMacosArm64 :examples:test-harness:linkDebugExecutableMacosArm64
+					"""
+			}, {
+				name: "Run the real macOS PTY host harness tests"
+				run: """
+					python3 -B -m unittest discover -s tessera-test/host/tests -v
+					python3 -B tessera-test/host/native_e2e.py examples/test-harness/build/bin/macosArm64/debugExecutable/test-harness.kexe examples/hello/build/bin/macosArm64/debugExecutable/hello.kexe
+					"""
+			}]
+		}
+		"manual-result": pipeline.#ManualResult & {needs: ["workflows", "check", "windows", "macos"]}
 	}
 }

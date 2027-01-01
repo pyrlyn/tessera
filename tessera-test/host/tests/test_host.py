@@ -74,7 +74,7 @@ class PtyTests(unittest.TestCase):
         code = """
 import os, sys, tty
 assert all(os.isatty(i) for i in (0,1,2))
-assert os.getcwd() == os.environ['HOME']
+assert os.path.realpath(os.getcwd()) == os.path.realpath(os.environ['HOME'])
 tty.setraw(0)
 os.write(1, b'READY')
 data = os.read(0, 1)

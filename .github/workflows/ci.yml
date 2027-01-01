@@ -97,12 +97,35 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B tessera-test/host/native_e2e.py examples/test-harness/build/bin/mingwX64/debugExecutable/test-harness.exe examples/hello/build/bin/mingwX64/debugExecutable/hello.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+  macos:
+    needs:
+      - workflows
+      - check
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Verify the native Apple Silicon host
+        run: test "$(uname -s)" = Darwin && test "$(uname -m)" = arm64
+      - name: Run macosArm64 tests and build native terminal fixtures
+        run: ./gradlew --no-daemon --no-parallel --max-workers=2 '-Dorg.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8' :tessera-core:macosArm64Test :tessera-terminal:macosArm64Test :tessera-ui:macosArm64Test :tessera-widgets:macosArm64Test :tessera-snapshot:macosArm64Test :tessera-cli:macosArm64Test :tessera-test:macosArm64Test :examples:hello:macosArm64Test :examples:uikit:macosArm64Test :examples:hello:linkDebugExecutableMacosArm64 :examples:test-harness:linkDebugExecutableMacosArm64
+      - name: Run the real macOS PTY host harness tests
+        run: |-
+          python3 -B -m unittest discover -s tessera-test/host/tests -v
+          python3 -B tessera-test/host/native_e2e.py examples/test-harness/build/bin/macosArm64/debugExecutable/test-harness.kexe examples/hello/build/bin/macosArm64/debugExecutable/hello.kexe
   manual-result:
     name: manual result
     needs:
       - workflows
       - check
       - windows
+      - macos
     if: always() && github.event_name == 'workflow_dispatch'
     permissions:
       statuses: write
