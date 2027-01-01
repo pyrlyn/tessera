@@ -7,21 +7,31 @@ tags:
 
 # Modules
 
-The build has five library modules, a set of example apps, the build conventions and a few scripts. Four of
+The build has seven library modules, a set of example apps, the build conventions and a few scripts. Four of
 the library modules form a chain: each one exposes the one below it with `api`, so a dependency on
 `tessera-widgets` brings in all four. The fifth, `tessera-snapshot`, builds on `tessera-ui` and is meant for
-tests.
+tests. `tessera-test` depends on snapshot; `tessera-cli` is an independent parser.
 
 ```mermaid
 graph TD
     examples[examples/*] --> widgets[tessera-widgets]
     widgets --> ui[tessera-ui]
-    snapshot[tessera-snapshot] --> ui
+    test[tessera-test] --> snapshot[tessera-snapshot]
+    snapshot --> ui
+    cli[tessera-cli]
     ui --> terminal[tessera-terminal]
     terminal --> core[tessera-core]
 ```
 
 [[architecture|Architecture]] describes how the modules work together at run time.
+
+## tessera-cli
+
+The independent command-tree parser, help, completion and manpage generation. See [[cli|Command-line interfaces]].
+
+## tessera-test
+
+Reusable terminal and snapshot testing. See [module guide](../tessera-test/readme.md).
 
 ## tessera-core
 

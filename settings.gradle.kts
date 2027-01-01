@@ -14,7 +14,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "tessera"
 
-include(":tessera-core", ":tessera-terminal", ":tessera-ui", ":tessera-widgets", ":tessera-snapshot")
+include(":tessera-core", ":tessera-terminal", ":tessera-ui", ":tessera-widgets", ":tessera-snapshot", ":tessera-cli", ":tessera-test")
 
 // Every directory under examples/ with a build file is an example app.
 file("examples").listFiles()

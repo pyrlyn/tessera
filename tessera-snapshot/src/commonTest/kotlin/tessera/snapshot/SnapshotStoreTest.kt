@@ -21,7 +21,7 @@ class SnapshotStoreTest {
 
     @AfterTest
     fun cleanUp() {
-        for (name in listOf("a", "dir/b")) {
+        for (name in listOf("a", "dir/b", "dir/c")) {
             deleteFile("$expected/$name.snap")
             deleteFile("$failed/$name.actual.snap")
             deleteFile("$failed/$name.diff.svg")
@@ -33,6 +33,15 @@ class SnapshotStoreTest {
         saving.assertMatches("dir/b", ada)
         comparing.assertMatches("dir/b", ada)
         assertEquals(ada.encode(), readFile("$expected/dir/b.snap"))
+    }
+
+    @Test
+    fun nestedDirectoriesCanBeReused() {
+        saving.assertMatches("dir/b", ada)
+        saving.assertMatches("dir/c", bob)
+        saving.assertMatches("dir/b", bob)
+        assertEquals(bob.encode(), readFile("$expected/dir/b.snap"))
+        assertEquals(bob.encode(), readFile("$expected/dir/c.snap"))
     }
 
     @Test

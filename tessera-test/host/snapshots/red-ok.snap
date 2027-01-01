@@ -1,0 +1,14 @@
+tessera-snapshot 1
+size 8x2
+cursor 2,0
+
+screen
+|OK      |
+|        |
+
+styles
+|aa......|
+|........|
+
+legend
+a fg=red

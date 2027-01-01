@@ -263,3 +263,7 @@ try {
   richer colors are downsampled, and `NO_COLOR` and ASCII fallbacks are built in rather than bolted on.
 - **Everything is public.** Widgets use only the public `Node` API, so your own widgets can do anything
   the built-in ones do.
+
+## Dependency boundaries
+
+Each library exposes Tessera-owned Kotlin interfaces and value types. Third-party libraries, if introduced, must be hidden behind owned adapter interfaces; their implementation types must not escape into public API. `tessera-cli` is independent of the UI/terminal stack and has no external runtime dependency; native terminal integration remains internal behind owned settings and output types. Test-only tools are isolated in their respective test/host layers.

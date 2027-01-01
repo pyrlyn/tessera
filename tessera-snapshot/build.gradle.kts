@@ -1,6 +1,3 @@
-import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
-import org.jetbrains.kotlin.konan.target.Family
-
 plugins {
     id("tessera.library")
 }
@@ -13,11 +10,10 @@ kotlin {
         dependsOn(sourceSets.getByName("commonMain"))
     }
 
-    targets.withType<KotlinNativeTarget>().configureEach {
-        if (konanTarget.family == Family.OSX || konanTarget.family == Family.LINUX) {
-            compilations.getByName("main").defaultSourceSet.dependsOn(posixMain)
-        }
-    }
+    // Use the existing default family source sets for the platform-specific
+    // mkdir ABI; both share the portable POSIX file implementation.
+    sourceSets.getByName("macosMain").dependsOn(posixMain)
+    sourceSets.getByName("linuxMain").dependsOn(posixMain)
 
     sourceSets {
         commonMain.dependencies {

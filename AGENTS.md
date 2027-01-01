@@ -21,10 +21,16 @@ diffed terminal output. It is built with Gradle (JDK 21) and published to Maven 
 |------|------|
 | `tessera-core`, `tessera-terminal`, `tessera-ui`, `tessera-widgets` | The main library modules, each depending on the previous one |
 | `tessera-snapshot` | Snapshot tests for terminal screens, on top of `tessera-ui` |
+| `tessera-cli` | Independent CLI parser, command model and help/completion/manual generation |
+| `tessera-test` | Reusable test harness, native fixtures and host-process checks |
 | `build-logic` | Convention plugins `tessera.library` and `tessera.example` |
 | `examples` | Example apps; `examples/uikit` also holds the UI kit tests, `examples/hello` the snapshot tests |
 | `tools` | Snapshot, PTY and ConPTY smoke-test and Figma export scripts |
 | `docs` | Documentation vault |
+
+## Dependency boundaries
+
+Use Tessera-owned interfaces and value types in public APIs. External runtime libraries must be hidden behind owned adapters and must not leak third-party implementation types. Keep the CLI independent of the UI/terminal stack and test tools in test/host layers.
 
 ## Documentation
 

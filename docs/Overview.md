@@ -31,7 +31,7 @@ there is no JVM target.
 
 ## Current state
 
-- The version in [gradle.properties](../gradle.properties) is `0.1.0-rc.3`, published under the Maven group
+- The version in [gradle.properties](../gradle.properties) is `0.1.0-rc.4` (next release candidate), intended for Maven group
   `io.github.pyrlyn` with one artifact per module. The [README](../README.md#using-from-maven-central) states
   that this first release is not on Maven Central yet; until it is, use Tessera from source as a composite
   build (see the README and [[getting-started|Getting started]]).
