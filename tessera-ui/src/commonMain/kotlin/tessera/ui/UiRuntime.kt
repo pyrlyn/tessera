@@ -10,6 +10,7 @@ import tessera.core.Style
 import tessera.terminal.Event
 import tessera.terminal.KeyCode
 import tessera.terminal.KeyEvent
+import tessera.terminal.KeyEventKind
 import tessera.terminal.MouseAction
 import tessera.terminal.MouseButton
 import tessera.terminal.MouseEvent
@@ -310,9 +311,12 @@ public class UiRuntime(
 
     // ---- input --------------------------------------------------------------------------------------------
 
-    /** Routes [event] to the UI. Returns true if something handled it. Call [update] afterwards. */
+    /**
+     * Routes [event] to the UI. Returns true if something handled it. Call [update] afterwards. Key releases
+     * (reported only under the kitty keyboard protocol) are not routed: handlers act on presses and repeats.
+     */
     public fun dispatch(event: Event): Boolean = when (event) {
-        is KeyEvent -> dispatchKey(event)
+        is KeyEvent -> event.kind != KeyEventKind.Release && dispatchKey(event)
         is MouseEvent -> dispatchMouse(event)
         is PasteEvent -> bubble(focusedNode()) { it.onPaste(event, this) }
         else -> false

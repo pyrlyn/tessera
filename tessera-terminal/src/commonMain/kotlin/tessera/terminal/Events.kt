@@ -14,10 +14,18 @@ public enum class KeyCode {
 }
 
 /**
+ * Whether a key went down, auto-repeated or came up. Terminals report repeats and releases only when the
+ * kitty keyboard protocol's [KittyKeyboard.REPORT_EVENT_TYPES] flag is on; otherwise every key is a [Press].
+ */
+public enum class KeyEventKind { Press, Repeat, Release }
+
+/**
  * A key press. For [KeyCode.Char], [char] holds the character (one code point, already decoded from UTF-8;
  * a typed emoji with a modifier or a combining accent arrives as several presses).
  * Ctrl+letter arrives as `char = 'c', ctrl = true`. Shift on a printable character is already applied to
- * [char] (`'A'`), so [shift] is set only for special keys (`shift+tab`, `shift+up`).
+ * [char] (`'A'`), so [shift] is set only for special keys (`shift+tab`, `shift+up`, and `shift+enter` under
+ * the kitty keyboard protocol). [kind] tells a release from a press when the terminal reports it; a binding
+ * still [matches] a release, so handlers that act on keys ignore [KeyEventKind.Release] (the UI runtime does).
  */
 public data class KeyEvent(
     public val code: KeyCode,
@@ -25,6 +33,7 @@ public data class KeyEvent(
     public val ctrl: Boolean = false,
     public val alt: Boolean = false,
     public val shift: Boolean = false,
+    public val kind: KeyEventKind = KeyEventKind.Press,
 ) : Event {
     /** True for a printable character typed without ctrl or alt. */
     public val isPrintable: Boolean get() = code == KeyCode.Char && !ctrl && !alt && char.isNotEmpty()
@@ -70,6 +79,20 @@ public data class ResizeEvent(public val width: Int, public val height: Int) : E
 
 /** The terminal window gained or lost focus (when the terminal reports it). */
 public data class FocusEvent(public val focused: Boolean) : Event
+
+/**
+ * The terminal's answer to a cursor position request (`CSI 6n`): the cursor's cell, zero-based. A report for
+ * row 1 at columns 2-16 reads exactly like F3 with a modifier (`CSI 1;5R`) and arrives as that key instead.
+ */
+public data class CursorPositionEvent(public val x: Int, public val y: Int) : Event
+
+/**
+ * Any other answer the terminal sent to a query: a CSI sequence with a private marker (`CSI ? 1 u` for the
+ * kitty keyboard flags, `CSI ? 62 ; 22 c` for the device attributes), an OSC string (`OSC 22 ; … ST`) or a
+ * DCS string. [sequence] is the whole sequence as received, ESC included, so a program that sent the query
+ * can parse the reply; everyone else ignores it.
+ */
+public data class TerminalReplyEvent(public val sequence: String) : Event
 
 /**
  * A parsed key binding. Accepted forms (case-insensitive for names):

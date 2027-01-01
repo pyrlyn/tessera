@@ -256,7 +256,9 @@ fun wholeApp() {
 ```
 
 It fails on a sequence that changes the picture in a way it can't show (scroll regions, blinking text), instead of
-comparing a wrong screen. Record a program through a pseudo-terminal, or replace `\n` with `\r\n` first: a terminal
+comparing a wrong screen. An app that prints lines above an [[architecture#Inline mode|inline region]] uses scroll
+regions, so it can't be compared this way. After the app has ended, `HeadlessTerminal.snapshot()` still shows its
+last screen, not the shell's. Record a program through a pseudo-terminal, or replace `\n` with `\r\n` first: a terminal
 only moves down on `\n`.
 
 ## Snapshot CLI

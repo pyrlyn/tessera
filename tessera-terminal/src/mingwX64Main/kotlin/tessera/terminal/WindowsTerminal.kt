@@ -31,7 +31,7 @@ import tessera.terminal.win.tessera_win_write
  */
 @OptIn(ExperimentalForeignApi::class)
 public class WindowsTerminal : Terminal {
-    override val capabilities: Capabilities = windowsCapabilities()
+    override val capabilities: Capabilities = windowsCapabilities().copy(scrollUpSavesLines = false)
 
     private var decoder = InputDecoder()
     private val queue = ArrayDeque<Event>()
@@ -54,7 +54,7 @@ public class WindowsTerminal : Terminal {
 
     override fun start(options: TerminalOptions) {
         if (started) return
-        val reset = leaveSequence(options).toCharArray()
+        val reset = TerminalModes.leave(options).toCharArray()
         val result = reset.usePinned { tessera_win_start(it.addressOf(0), reset.size) }
         check(result != UNAVAILABLE) {
             "Tessera needs an interactive console: stdin and stdout must both be a Windows console " +
@@ -67,7 +67,7 @@ public class WindowsTerminal : Terminal {
         decoder = InputDecoder()
         queue.clear()
         terminate = false
-        write(enterSequence(options))
+        write(TerminalModes.enter(options))
         flush()
         knownSize = size()
     }
@@ -76,7 +76,7 @@ public class WindowsTerminal : Terminal {
         if (!started) return
         started = false
         try {
-            write(leaveSequence(options))
+            write(TerminalModes.leave(options))
             flush()
         } finally {
             tessera_win_stop()

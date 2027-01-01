@@ -53,8 +53,10 @@ fun main(args: Array<String>) = runApp(args, AppConfig(title = "Greeter", mouse 
   that is downsampled automatically for 256- and 16-color terminals.
 - **Efficient output.** Frames are diffed cell by cell and written with synchronized output, so there is no
   flicker even over SSH.
-- **Robust terminal handling.** Raw mode, alternate screen, bracketed paste, resize, Ctrl+Z suspend and
-  signals. The terminal is restored on exit, on uncaught errors and on termination signals.
+- **Inline mode.** A live region at the bottom of the terminal, with finished lines printed above it into the
+  shell's own scrollback, for chats, logs and REPLs ([Architecture](docs/architecture.md#inline-mode)).
+- **Robust terminal handling.** Raw mode, alternate screen, bracketed paste, the kitty keyboard protocol,
+  resize, Ctrl+Z suspend and signals. The terminal is restored on exit, on uncaught errors and on termination signals.
 - **Testable.** `UiTester` drives a UI headlessly with a virtual clock, `tessera-snapshot` compares screens with
   saved ones and shows what changed, and every app can write its screen as text, ANSI, JSON or SVG from the
   command line.
@@ -169,6 +171,7 @@ See [Getting started](docs/getting-started.md) for the imports and a walkthrough
 | Collections | `list`, `table`, `tree`, `tabs`, `logView` |
 | Navigation  | `breadcrumbs`, `pagination`, `collapsible`, `link` |
 | Display     | `text`, `progressBar`, `gauge`, `sparkline`, `barChart`, `spinner`, `badge`, `divider`, `stepper`, `kbd`, `statusBar`, `keyHints` |
+| Cards and panels | `railCard`, `statusLine`, `notice`, `banner`, `checklist`, `keyChoices`, `picker`, `diffBlock` |
 | Overlays    | `dialog`, `confirmDialog`, `menu`, `menuBar`, `commandPalette`, `toasts` |
 
 The [widget catalog](docs/widgets.md) shows the signature, keys, mouse support and an example for each.

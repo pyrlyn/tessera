@@ -4,7 +4,8 @@ import tessera.core.Size
 
 /**
  * An in-memory terminal for tests and scripted runs. Feed it events with [send]; read what the app wrote
- * from [output].
+ * from [output]. [start] and [stop] write the same mode sequences a real terminal gets ([TerminalModes]), so a
+ * test can check that the keyboard flags were popped or that the mouse was never captured.
  */
 public class HeadlessTerminal(
     width: Int = 80,
@@ -26,6 +27,10 @@ public class HeadlessTerminal(
     public var started: Boolean = false
         private set
 
+    /** The options of the last [start]. */
+    public var options: TerminalOptions = TerminalOptions()
+        private set
+
     /** Everything flushed so far. */
     public val output: String get() = written.toString()
 
@@ -44,11 +49,17 @@ public class HeadlessTerminal(
     override fun size(): Size = size
 
     override fun start(options: TerminalOptions) {
+        if (started) return
         started = true
+        this.options = options
+        written.append(TerminalModes.enter(options))
     }
 
     override fun stop() {
+        if (!started) return
         started = false
+        flush()
+        written.append(TerminalModes.leave(options))
     }
 
     override fun write(text: String) {
