@@ -98,7 +98,7 @@ class AggregateTests(unittest.TestCase):
             self.assertFalse(result["targets"]["linuxarm64"]["native_consumer"])
 
     def test_signature_receipt_missing_wrong_or_tampered_rejected(self):
-        for change in ("missing", "wrong-signer", "wrong-primary", "payload", "asc", "extra", "attempt", "proof-hash"):
+        for change in ("missing", "wrong-signer", "wrong-primary", "payload", "asc", "extra", "attempt", "verifier-commit", "verifier-tree", "proof-hash"):
             with self.subTest(change=change), tempfile.TemporaryDirectory() as tmp:
                 directory = pathlib.Path(tmp)
                 self.fixture(directory)
@@ -123,6 +123,10 @@ class AggregateTests(unittest.TestCase):
                         data["signatures"][key]["signature_sha256"] = "0" * 64
                     elif change == "extra":
                         data["signatures"]["extra"] = data["signatures"][key]
+                    elif change == "verifier-commit":
+                        data["verifier_commit"] = "0" * 40
+                    elif change == "verifier-tree":
+                        data["verifier_tree"] = "0" * 40
                     else:
                         data["workflow"]["run_attempt"] = "1"
                     sig_file.write_text(json.dumps(data))

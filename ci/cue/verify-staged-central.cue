@@ -60,7 +60,7 @@ workflows: "verify-staged-central": {
 				steps: [_stageCheckout, _stageTagCheck, _stageJava, {
 					name: "Verify pinned public Maven signing key before credentials"
 					shell: "bash"
-					run: "\(host.python) -B tools/staged-consumer/signatures.py check-key"
+					run: "\(host.python) -B tools/staged-consumer/shared_verifier.py prepare\n\(host.python) -B tools/staged-consumer/signatures.py check-key"
 				}, {
 					name:  "Download only the exact validated deployment"
 					shell: "bash"
@@ -104,7 +104,7 @@ workflows: "verify-staged-central": {
 			steps: [_stageCheckout, _stageTagCheck, {
 				name: "Verify pinned public Maven signing key before credentials"
 				shell: "bash"
-				run: "python3 -B tools/staged-consumer/signatures.py check-key"
+				run: "python3 -B tools/staged-consumer/shared_verifier.py prepare\npython3 -B tools/staged-consumer/signatures.py check-key"
 			}, {
 				name:  "Validate Linux ARM64 package bytes only (not native execution)"
 				shell: "bash"
@@ -148,6 +148,7 @@ workflows: "verify-staged-central": {
 				shell: "bash"
 				run: """
 					set -euo pipefail
+					python3 -B tools/staged-consumer/shared_verifier.py prepare
 					python3 -B tools/staged-consumer/aggregate.py "$RUNNER_TEMP/receipts"
 					"""
 			}]
