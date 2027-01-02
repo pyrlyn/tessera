@@ -78,7 +78,7 @@ workflows: "verify-staged-central": {
 					name: "Upload sanitized digests and behavior receipts only"
 					uses: shared.#Actions.uploadArtifact.ref
 					with: {
-						name: "tessera-stage-\(host.id)"
+						name: "tessera-stage-${{ github.run_id }}-${{ github.run_attempt }}-\(host.id)"
 						path: """
 							${{ runner.temp }}/tessera-consumer-proof/stage-receipt.json
 							${{ runner.temp }}/tessera-consumer-proof/proof.json
@@ -108,7 +108,7 @@ workflows: "verify-staged-central": {
 				name: "Upload digest receipt only"
 				uses: shared.#Actions.uploadArtifact.ref
 				with: {
-					name:                "tessera-stage-linux-arm64-metadata"
+					name:                "tessera-stage-${{ github.run_id }}-${{ github.run_attempt }}-linux-arm64-metadata"
 					path:                "${{ runner.temp }}/stage-receipt.json"
 					"if-no-files-found": "error"
 					"retention-days":    7
@@ -122,7 +122,7 @@ workflows: "verify-staged-central": {
 			"timeout-minutes": 5
 			steps: [_stageCheckout, {
 				uses: shared.#Actions.downloadArtifact.ref
-				with: {pattern: "tessera-stage-*", path: "${{ runner.temp }}/receipts"}
+				with: {pattern: "tessera-stage-${{ github.run_id }}-${{ github.run_attempt }}-*", path: "${{ runner.temp }}/receipts"}
 			}, {
 				name:  "Check exact shared artifact identities and report coverage"
 				shell: "bash"

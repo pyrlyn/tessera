@@ -25,8 +25,8 @@ five published native targets plus their root metadata. Other terminal states,
 missing components, redirect, mismatched metadata, missing checksum/signature,
 size limits or unexpected data stop the proof. Each host uses only the endpoint
 specific to the deployment, never the mixed-deployment download endpoint. Files
-are placed in a fresh local Maven repo; Maven POM coordinates, Gradle metadata
-owners/variant links, manifest SHA-256, file sizes, MD5/SHA-1 sidecars and detached
+are placed in a fresh local Maven repo; Strict UTF-8 POM coordinates (no DTD/entities), duplicate-key-rejecting JSON,
+Gradle metadata safe artifact basenames and owners/variant links, manifest SHA-256, file sizes, MD5/SHA-1 sidecars and detached
 PGP signature presence are checked. This proves Central validation and signature
 presence, **not independent cryptographic verification against a trusted public
 signing key**. That would require a separately verified public fingerprint/key.
@@ -38,7 +38,9 @@ local staged repository, with Central only for other groups. Both CLI and test
 consumers verify exact external KMP variant closure, native KLIB hashes and
 actual process behavior (help, invalid option, version, strict snapshot success
 and missing/changed failure with no acceptance). An independent unpublished
-version must fail with explicit missing-coordinate errors. No source composites,
+version must fail with explicit missing-coordinate errors and searched
+locations in the exact staged repository; incidental network/authentication
+failures do not count. No source composites,
 `mavenLocal`, project substitution or source fallback are permitted.
 
 Linux x64, Apple Silicon, Intel macOS (supported by pinned Kotlin 2.4.21), and
@@ -47,7 +49,11 @@ Linux ARM64 gets a metadata/byte receipt on Linux x64; the pinned Kotlin/Native
 compiler does not support ARM64 Linux as a host. Actual Linux ARM64 execution
 needs an independently cross-built consumer and authorized native ARM64 run;
 this workflow does not claim that coverage. The final receipt explicitly reports
-four native consumers and five target metadata checks. Only metadata hashes,
+four native consumers and five target metadata checks. Every stage and consumer
+receipt binds the current workflow source SHA (distinct from producer tag SHA),
+run ID and run attempt. Artifact names and download selection are attempt-specific;
+a retry of only failed jobs cannot reuse old-attempt receipts. A complete new
+attempt is required if the original attempt fails. Only metadata hashes,
 variant identifiers and synthetic process results are retained as workflow
 artifacts; no unpublished Maven file or signing material is uploaded.
 
@@ -58,11 +64,13 @@ scope. After independently authorized publication, the same source fixture can
 verify Central-only resolution against a previous same-target staged proof:
 
 ```sh
-python3 tools/staged-consumer/proof.py verify central \
+python3 -B tools/staged-consumer/proof.py verify central \
   --staged-proof /path/to/proof.json \
   --work /path/to/new-work --evidence /path/to/new-evidence
 ```
 
+Use the clean checkout of the exact staged-proof workflow source SHA recorded
+in the staged receipt, not merely the release tag or a later main.
 This also checks that the public KLIB bytes and resolved variant graph equal the
 reviewed staged evidence. A tag or matching version alone is not proof of
 published artifact identity.

@@ -10,6 +10,8 @@ from unittest.mock import patch
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import fetch
 
+WORKFLOW = {"source_sha": "a" * 40, "run_id": "123", "run_attempt": "2"}
+
 
 class FakeReader:
     def __init__(self):
@@ -71,22 +73,23 @@ class StageTests(unittest.TestCase):
         sleeps = []
         with tempfile.TemporaryDirectory() as tmp:
             stage = pathlib.Path(tmp) / "new-stage"
-            receipt = fetch.fetch_stage(reader, stage, "linuxx64", sleeps.append)
+            receipt = fetch.fetch_stage(reader, stage, "linuxx64", WORKFLOW, sleeps.append)
             self.assertEqual(receipt["deployment_id"], fetch.DEPLOYMENT)
             self.assertEqual(receipt["state"], "VALIDATED")
+            self.assertEqual(receipt["workflow"], WORKFLOW)
             self.assertEqual(sleeps, [5])
             self.assertEqual(len(receipt["artifact_sha256"]), 14 * 3 * 4)
             self.assertEqual(receipt["artifact_sha256"], fetch.stage_manifest(stage))
             self.assertEqual({a for a, _ in reader.calls}, set(fetch.MODULES) | {f"{m}-linuxx64" for m in fetch.MODULES})
             with self.assertRaises(fetch.VerificationError):
-                fetch.fetch_stage(FakeReader(), stage, "linuxx64", lambda _: None)
+                fetch.fetch_stage(FakeReader(), stage, "linuxx64", WORKFLOW, lambda _: None)
 
     def test_pending_is_bounded_and_published_never_downloaded(self):
         for state in ("PENDING", "FAILED", "PUBLISHED"):
             reader = FakeReader()
             reader.states = [state] * 25
             with tempfile.TemporaryDirectory() as tmp, self.assertRaises(fetch.VerificationError):
-                fetch.fetch_stage(reader, pathlib.Path(tmp) / "new", "linuxx64", lambda _: None)
+                fetch.fetch_stage(reader, pathlib.Path(tmp) / "new", "linuxx64", WORKFLOW, lambda _: None)
             self.assertFalse(reader.calls)
 
     def test_corrupt_file_and_signature_fail(self):
@@ -95,7 +98,7 @@ class StageTests(unittest.TestCase):
             artifact = "tessera-cli-linuxx64" if suffix.startswith(".klib") else "tessera-cli"
             reader.bad = (artifact, suffix)
             with tempfile.TemporaryDirectory() as tmp, self.assertRaises(fetch.VerificationError):
-                fetch.fetch_stage(reader, pathlib.Path(tmp) / "new", "linuxx64", lambda _: None)
+                fetch.fetch_stage(reader, pathlib.Path(tmp) / "new", "linuxx64", WORKFLOW, lambda _: None)
 
     def test_wrong_artifact_digest_and_unsafe_path(self):
         data = json.loads(FakeReader().file("tessera-cli", ".module"))
@@ -110,6 +113,34 @@ class StageTests(unittest.TestCase):
             fetch.relative("../other", ".pom")
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(fetch.VerificationError):
             fetch.save_signed(FakeReader(), pathlib.Path(tmp), "tessera-cli", ".jar", (1, "0" * 64))
+
+    def test_metadata_file_name_must_be_a_safe_basename(self):
+        for name in ("../../out.jar", "..\\out.jar", "NUL.jar", "foo..jar", "../fixture.jar", "fixture.klib"):
+            with self.subTest(name=name):
+                data = json.loads(FakeReader().file("tessera-cli", ".module"))
+                data["variants"][0]["files"][0]["name"] = name
+                with self.assertRaises(fetch.VerificationError):
+                    fetch.validate_module(json.dumps(data).encode(), "tessera-cli")
+        # A legal Gradle metadata basename need not equal its versioned URL.
+        self.assertIn(".jar", fetch.validate_module(FakeReader().file("tessera-cli", ".module"), "tessera-cli"))
+
+    def test_nested_duplicate_json_keys_rejected(self):
+        data = FakeReader().file("tessera-cli", ".module").replace(b'"name": "fixture.jar"',
+            b'"name": "../../out.jar", "name": "fixture.jar"')
+        with self.assertRaises((fetch.VerificationError, ValueError)):
+            fetch.validate_module(data, "tessera-cli")
+
+    def test_utf16_dtd_entity_rejected(self):
+        data = ('<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE project [<!ENTITY g "io.github.pyrlyn">]>'
+                '<project xmlns="http://maven.apache.org/POM/4.0.0"><groupId>&g;</groupId>'
+                '<artifactId>tessera-cli</artifactId><version>0.1.0-rc.4</version></project>').encode('utf-16')
+        with self.assertRaises((fetch.VerificationError, UnicodeError)):
+            fetch.validate_pom(data, "tessera-cli")
+
+    def test_duplicate_status_json_is_rejected(self):
+        with patch.object(fetch.CentralReader, "_request", return_value=b'{"deploymentId":"other","deploymentId":"same"}'):
+            with self.assertRaises(fetch.VerificationError):
+                fetch.CentralReader("synthetic", "fixture").status()
 
     def test_wrong_pom_identity(self):
         with self.assertRaises(fetch.VerificationError):

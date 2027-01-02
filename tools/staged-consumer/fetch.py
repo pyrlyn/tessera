@@ -18,6 +18,7 @@ import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 
+from identity import VerificationError, current_workflow, require, strict_json, validate_workflow
 from proof import DEPLOYMENT, GROUP_PATH, HEAD, MODULES, TREE, VERSION, host_target, stage_manifest
 
 GROUP = "io.github.pyrlyn"
@@ -28,15 +29,6 @@ PURLS = {f"pkg:maven/{GROUP}/{name}@{VERSION}" for name in ARTIFACTS}
 MAX_FILE = 64 * 1024 * 1024
 MAX_TOTAL = 512 * 1024 * 1024
 DIGESTS = ("sha1", "md5")
-
-
-class VerificationError(Exception):
-    pass
-
-
-def require(condition, message):
-    if not condition:
-        raise VerificationError(message)
 
 
 def relative(artifact, suffix):
@@ -86,7 +78,7 @@ class CentralReader:
         return body
 
     def status(self):
-        return json.loads(self._request(f"{BASE}/status?id={DEPLOYMENT}", "POST", 1024 * 1024))
+        return strict_json(self._request(f"{BASE}/status?id={DEPLOYMENT}", "POST", 1024 * 1024))
 
     def file(self, artifact, suffix):
         path = relative(artifact, suffix)
@@ -94,8 +86,13 @@ class CentralReader:
 
 
 def validate_pom(data, artifact):
-    require(b"<!DOCTYPE" not in data.upper() and b"<!ENTITY" not in data.upper(), "unexpected XML declaration")
-    root = ET.fromstring(data)
+    text = data.decode("utf-8-sig", errors="strict")
+    declaration = re.match(r"\s*<\?xml[^?]*\?>", text, re.IGNORECASE)
+    if declaration:
+        encoding = re.search(r"encoding\s*=\s*['\"]([^'\"]+)['\"]", declaration.group(), re.IGNORECASE)
+        require(not encoding or encoding.group(1).lower() == "utf-8", "POM encoding is not UTF-8")
+    require("<!DOCTYPE" not in text.upper() and "<!ENTITY" not in text.upper(), "unexpected XML declaration")
+    root = ET.fromstring(text)
     ns = {"m": "http://maven.apache.org/POM/4.0.0"}
     require(root.findtext("m:groupId", namespaces=ns) == GROUP and
             root.findtext("m:artifactId", namespaces=ns) == artifact and
@@ -114,7 +111,7 @@ def metadata_link(source, target, url):
 
 
 def validate_module(data, artifact):
-    meta = json.loads(data)
+    meta = strict_json(data)
     comp = meta.get("component", {})
     require(comp.get("group") == GROUP and comp.get("version") == VERSION, "module coordinates mismatch")
     if comp.get("module") != artifact:
@@ -124,6 +121,7 @@ def validate_module(data, artifact):
     elif "url" in comp:
         metadata_link(artifact, artifact, comp["url"])
     files = {}
+    file_names = {}
     variants = meta.get("variants")
     require(isinstance(variants, list) and variants, "missing Gradle module variants")
     for variant in variants:
@@ -139,6 +137,14 @@ def validate_module(data, artifact):
             require(re.fullmatch(r"(?:\.[a-z0-9]+|-[a-z0-9-]+\.[a-z0-9]+)", suffix) and
                     suffix.endswith((".jar", ".klib")), "unexpected variant artifact filename")
             relative(artifact, suffix)
+            name = file.get("name")
+            require(isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,254}", name) and
+                    ".." not in name and not name.endswith(".") and
+                    not re.fullmatch(r"(?i:con|prn|aux|nul|com[1-9]|lpt[1-9])", name.split(".", 1)[0]) and
+                    name.endswith((".jar", ".klib")) and name.rsplit(".", 1)[1] == suffix.rsplit(".", 1)[1],
+                    "invalid variant artifact name")
+            require(name not in file_names or file_names[name] == suffix, "variant artifact name collision")
+            file_names[name] = suffix
             expect_hash = file.get("sha256")
             size = file.get("size")
             require(isinstance(expect_hash, str) and re.fullmatch(r"[0-9a-f]{64}", expect_hash) and
@@ -175,7 +181,8 @@ def save_signed(reader, repo, artifact, suffix, expected=None):
     return data
 
 
-def fetch_stage(reader, repo, target, sleeper=time.sleep):
+def fetch_stage(reader, repo, target, workflow, sleeper=time.sleep):
+    workflow = validate_workflow(workflow)
     require(target in TARGETS, "unsupported proof host")
     for attempt in range(24):
         if validate_status(reader.status()):
@@ -196,7 +203,7 @@ def fetch_stage(reader, repo, target, sleeper=time.sleep):
     return {
         "kind": "tessera-central-validated-stage", "deployment_id": DEPLOYMENT,
         "state": "VALIDATED", "candidate": HEAD, "tree": TREE, "version": VERSION,
-        "target": target, "expected_purls": sorted(PURLS),
+        "target": target, "expected_purls": sorted(PURLS), "workflow": workflow,
         "artifact_sha256": stage_manifest(repo),
         "signature_evidence": "Central VALIDATED plus detached signature presence; no independent trusted-key cryptographic verification",
     }
@@ -217,7 +224,7 @@ def main():
         if args.metadata_only_linuxarm64:
             require(target == "linuxx64", "metadata-only Linux ARM64 proof requires Linux x64 host")
             target = "linuxarm64"
-        receipt = fetch_stage(reader, args.stage, target)
+        receipt = fetch_stage(reader, args.stage, target, current_workflow())
         args.receipt.write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         print(f"Central VALIDATED stage receipt for {receipt['target']}: {len(receipt['artifact_sha256'])} files")
     except VerificationError as exc:

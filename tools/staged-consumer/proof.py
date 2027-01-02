@@ -12,6 +12,9 @@ import signal
 import subprocess
 import sys
 import tempfile
+from urllib.parse import unquote, urlsplit
+
+from identity import current_workflow, require, strict_json, validate_workflow
 
 if not __debug__:
     raise RuntimeError("proof assertions must be enabled; do not run with python -O")
@@ -206,6 +209,63 @@ def artifact_map(report):
     return artifacts
 
 
+def negative_resolution(text, mode, stage):
+    """Require explicit misses at the exclusive, intended repository; report sanitized locations."""
+    require(not re.search(r"(?i)(could not (?:GET|HEAD|get resource|download)|received status code (?!404\b)\d+|\b(?:unauthorized|forbidden|authentication failed|authorization failed|PKIX|SSLHandshakeException|ConnectException|UnknownHostException|timed out|connection refused)\b)", text),
+            "negative result contains an incidental network/authentication failure")
+    require("EXTERNAL_TESSERA_OK" not in text, "negative dependency unexpectedly resolved")
+    locations = {}
+    for module in ("tessera-cli", "tessera-test"):
+        marker = f"Could not find io.github.pyrlyn:{module}:{MISSING}"
+        expected = f"{GROUP_PATH.as_posix()}/{module}/{MISSING}/{module}-{MISSING}"
+        found = []
+        rows = text.splitlines()
+        for index, line in enumerate(rows):
+            if marker not in line:
+                continue
+            # Gradle emits a searched-locations sublist directly after the missing component.
+            for offset in range(index + 1, min(index + 8, len(rows))):
+                next_line = rows[offset].strip()
+                if not next_line:
+                    continue
+                if next_line == "Searched in the following locations:":
+                    while offset + 1 < len(rows) and rows[offset + 1].strip().startswith("- "):
+                        offset += 1
+                        url = urlsplit(rows[offset].strip()[2:])
+                        require(not url.query and not url.fragment and not url.username and not url.password,
+                                "unexpected searched location parameters")
+                        if mode == "staged":
+                            require(stage is not None, "missing staged repo")
+                            expected_base = urlsplit(stage.resolve().as_uri())
+                            require(url.scheme == "file" and url.netloc == expected_base.netloc,
+                                    "negative lookup escaped the staged file repository")
+                            base = unquote(expected_base.path).rstrip("/") + "/"
+                            path = unquote(url.path)
+                            require(path.startswith(base), "negative lookup escaped the staged file repository")
+                            relative = path[len(base):]
+                            location = "staged-file:" + relative
+                        else:
+                            require(url.scheme == "https" and url.netloc in {"repo.maven.apache.org", "repo1.maven.org"}
+                                    and url.path.startswith("/maven2/"), "negative lookup escaped Maven Central")
+                            relative = unquote(url.path[len("/maven2/"):])
+                            location = "https://" + url.netloc + "/maven2/" + relative
+                        require(relative in {expected + ".pom", expected + ".module"}, "wrong searched negative coordinate")
+                        found.append(location)
+                    break
+                # Other failure/stack trace text cannot be used to attach a search list to this marker.
+                break
+        require(bool(found), "negative result lacks explicit searched locations for " + module)
+        locations[module] = sorted(set(found))
+    return locations
+
+
+def proof_source_sha():
+    sha = subprocess.check_output(["git", "-C", str(REPO), "rev-parse", "HEAD"], text=True).strip()
+    require(bool(re.fullmatch(r"[0-9a-f]{40}", sha)), "invalid proof source commit")
+    require(not subprocess.check_output(["git", "-C", str(REPO), "status", "--porcelain", "--untracked-files=all"],
+                                        text=True).strip(), "proof source checkout is not clean")
+    return sha
+
 def verify(args):
     mode, target = args.mode, host_target()
     evidence, work = args.evidence.resolve(), args.work.resolve()
@@ -218,7 +278,10 @@ def verify(args):
     if mode == "staged":
         if not stage or not args.stage_receipt or args.staged_proof:
             raise ValueError("staged needs --stage and --stage-receipt, not --staged-proof")
-        staged_receipt = json.loads(args.stage_receipt.read_text())
+        staged_receipt = strict_json(args.stage_receipt.read_bytes())
+        workflow = current_workflow()
+        require(validate_workflow(staged_receipt.get("workflow")) == workflow, "stage receipt is from a different workflow run/attempt/source")
+        require(proof_source_sha() == workflow["source_sha"], "proof source checkout differs from current workflow SHA")
         assert staged_receipt["kind"] == "tessera-central-validated-stage"
         assert staged_receipt["deployment_id"] == DEPLOYMENT and staged_receipt["state"] == "VALIDATED"
         assert staged_receipt["candidate"] == HEAD and staged_receipt["tree"] == TREE
@@ -229,7 +292,9 @@ def verify(args):
     else:
         if stage or args.stage_receipt or not args.staged_proof:
             raise ValueError("central needs prior same-target --staged-proof and no staging repository")
-        staged_receipt = json.loads(args.staged_proof.read_text())
+        staged_receipt = strict_json(args.staged_proof.read_bytes())
+        workflow = validate_workflow(staged_receipt.get("workflow"))
+        require(proof_source_sha() == workflow["source_sha"], "Central-only proof must use the exact reviewed staged-consumer source SHA")
         assert staged_receipt["kind"] == "tessera-maven-consumer-proof"
         assert staged_receipt["mode"] == "staged" and staged_receipt["status"] == "passed"
         assert staged_receipt["candidate"] == HEAD and staged_receipt["tree"] == TREE
@@ -278,21 +343,18 @@ def verify(args):
                                           f"-PtesseraVersion={MISSING}", *verify_tasks], negative_log)
     text = negative_log.read_text(encoding="utf-8", errors="replace")
     assert code != 0, "unpublished coordinate unexpectedly resolved"
-    for module in ("tessera-cli", "tessera-test"):
-        assert f"Could not find io.github.pyrlyn:{module}:{MISSING}" in text, (
-            "negative result was not an explicit missing-coordinate error; inspect negative.log"
-        )
-    assert "EXTERNAL_TESSERA_OK" not in text
+    searched_locations = negative_resolution(text, mode, stage)
     same_bytes = mode == "staged" or reports == staged_receipt["resolved_klib_sha256"]
     same_graph = mode == "staged" or graph_hashes == staged_receipt["resolved_graph_sha256"]
     data = {
         "kind": "tessera-maven-consumer-proof", "candidate": HEAD, "tree": TREE,
         "version": VERSION, "gradle": GRADLE_VERSION, "kotlin": KOTLIN_VERSION,
-        "mode": mode, "target": target, "deployment_id": DEPLOYMENT,
+        "mode": mode, "target": target, "deployment_id": DEPLOYMENT, "workflow": workflow,
         "stage_manifest_sha256": hashlib.sha256(json.dumps(staged_receipt["artifact_sha256"], sort_keys=True).encode()).hexdigest() if mode == "staged" else staged_receipt["stage_manifest_sha256"],
         "resolved_klib_sha256": reports,
         "resolved_graph_sha256": graph_hashes,
-        "negative": {"version": MISSING, "exit": code, "verified_missing": True},
+        "negative": {"version": MISSING, "exit": code, "verified_missing": True,
+                     "searched_locations": searched_locations},
         "same_klib_bytes_as_stage": same_bytes, "same_variant_graph_as_stage": same_graph,
         "status": "passed" if same_bytes and same_graph else "blocked-artifact-identity",
     }
