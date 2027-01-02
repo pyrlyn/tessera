@@ -15,6 +15,7 @@ linked from here.
 - [[Overview]]: what the project is, its current state and what it depends on
 - [[getting-started|Getting started]]: toolchain, your first app, running it, snapshot mode
 - [[concepts|Concepts]]: the frame cycle, state, identity, timers, quitting
+- [[remaining-work|Remaining work]]: what is left to do, in priority order
 
 ## Using the library
 
