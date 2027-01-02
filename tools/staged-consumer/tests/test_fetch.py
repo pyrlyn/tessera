@@ -1,0 +1,134 @@
+"""Offline-only tests: synthetic metadata, statuses and transport, never Central."""
+import hashlib
+import json
+import pathlib
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+import fetch
+
+
+class FakeReader:
+    def __init__(self):
+        self.states = ["PENDING", "VALIDATED", "VALIDATED"]
+        self.calls = []
+        self.bad = None
+
+    def status(self):
+        state = self.states.pop(0) if self.states else "VALIDATED"
+        return {"deploymentId": fetch.DEPLOYMENT, "deploymentState": state, "purls": sorted(fetch.PURLS)}
+
+    def file(self, artifact, suffix):
+        self.calls.append((artifact, suffix))
+        if self.bad == (artifact, suffix):
+            return b"bad"
+        if suffix.endswith(".asc"):
+            return b"-----BEGIN PGP SIGNATURE-----\nsynthetic only\n-----END PGP SIGNATURE-----\n"
+        if suffix.endswith((".sha1", ".md5")):
+            base, algorithm = suffix.rsplit(".", 1)
+            return hashlib.new(algorithm, self.file(artifact, base), usedforsecurity=False).hexdigest().encode()
+        if suffix == ".pom":
+            return f'<project xmlns="http://maven.apache.org/POM/4.0.0"><groupId>{fetch.GROUP}</groupId><artifactId>{artifact}</artifactId><version>{fetch.VERSION}</version></project>'.encode()
+        if suffix == ".module":
+            primary = ".jar" if artifact in fetch.MODULES else ".klib"
+            payload = self.file(artifact, primary)
+            component = {"group": fetch.GROUP, "module": artifact, "version": fetch.VERSION}
+            if artifact not in fetch.MODULES:
+                module = fetch.family(artifact)
+                component["module"] = module
+                component["url"] = f"../../{module}/{fetch.VERSION}/{module}-{fetch.VERSION}.module"
+            variants = [{"files": [{"name": "fixture" + primary,
+                "url": f"{artifact}-{fetch.VERSION}{primary}", "size": len(payload),
+                "sha256": hashlib.sha256(payload).hexdigest()}]}]
+            if artifact in fetch.MODULES:
+                for target in fetch.TARGETS:
+                    name = f"{artifact}-{target}"
+                    variants.append({"available-at": {"group": fetch.GROUP, "module": name,
+                        "version": fetch.VERSION, "url": f"../../{name}/{fetch.VERSION}/{name}-{fetch.VERSION}.module"}})
+            return json.dumps({"component": component, "variants": variants}).encode()
+        return (artifact + suffix).encode()
+
+
+class StageTests(unittest.TestCase):
+    def test_expected_exact_purls_and_state(self):
+        valid = FakeReader().status()
+        valid["deploymentState"] = "VALIDATED"
+        self.assertEqual(len(fetch.PURLS), 42)
+        self.assertTrue(fetch.validate_status(valid))
+        for change in ({"deploymentId": "other"}, {"purls": valid["purls"][:-1]},
+                       {"purls": valid["purls"] + [valid["purls"][0]]},
+                       {"deploymentState": "PUBLISHED"}, {"deploymentState": "FAILED"},
+                       {"deploymentState": "PUBLISHING"}):
+            with self.subTest(change=change), self.assertRaises(fetch.VerificationError):
+                fetch.validate_status({**valid, **change})
+        self.assertFalse(fetch.validate_status({**valid, "deploymentState": "VALIDATING"}))
+
+    def test_full_fixture_receipt_and_target_only(self):
+        reader = FakeReader()
+        sleeps = []
+        with tempfile.TemporaryDirectory() as tmp:
+            stage = pathlib.Path(tmp) / "new-stage"
+            receipt = fetch.fetch_stage(reader, stage, "linuxx64", sleeps.append)
+            self.assertEqual(receipt["deployment_id"], fetch.DEPLOYMENT)
+            self.assertEqual(receipt["state"], "VALIDATED")
+            self.assertEqual(sleeps, [5])
+            self.assertEqual(len(receipt["artifact_sha256"]), 14 * 3 * 4)
+            self.assertEqual(receipt["artifact_sha256"], fetch.stage_manifest(stage))
+            self.assertEqual({a for a, _ in reader.calls}, set(fetch.MODULES) | {f"{m}-linuxx64" for m in fetch.MODULES})
+            with self.assertRaises(fetch.VerificationError):
+                fetch.fetch_stage(FakeReader(), stage, "linuxx64", lambda _: None)
+
+    def test_pending_is_bounded_and_published_never_downloaded(self):
+        for state in ("PENDING", "FAILED", "PUBLISHED"):
+            reader = FakeReader()
+            reader.states = [state] * 25
+            with tempfile.TemporaryDirectory() as tmp, self.assertRaises(fetch.VerificationError):
+                fetch.fetch_stage(reader, pathlib.Path(tmp) / "new", "linuxx64", lambda _: None)
+            self.assertFalse(reader.calls)
+
+    def test_corrupt_file_and_signature_fail(self):
+        for suffix in (".pom.sha1", ".pom.asc", ".klib.md5"):
+            reader = FakeReader()
+            artifact = "tessera-cli-linuxx64" if suffix.startswith(".klib") else "tessera-cli"
+            reader.bad = (artifact, suffix)
+            with tempfile.TemporaryDirectory() as tmp, self.assertRaises(fetch.VerificationError):
+                fetch.fetch_stage(reader, pathlib.Path(tmp) / "new", "linuxx64", lambda _: None)
+
+    def test_wrong_artifact_digest_and_unsafe_path(self):
+        data = json.loads(FakeReader().file("tessera-cli", ".module"))
+        data["variants"][0]["files"][0]["url"] = "../../outside.jar"
+        with self.assertRaises(fetch.VerificationError):
+            fetch.validate_module(json.dumps(data).encode(), "tessera-cli")
+        data = json.loads(FakeReader().file("tessera-cli", ".module"))
+        data["variants"][1]["available-at"]["module"] = "tessera-test-linuxx64"
+        with self.assertRaises(fetch.VerificationError):
+            fetch.validate_module(json.dumps(data).encode(), "tessera-cli")
+        with self.assertRaises(fetch.VerificationError):
+            fetch.relative("../other", ".pom")
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(fetch.VerificationError):
+            fetch.save_signed(FakeReader(), pathlib.Path(tmp), "tessera-cli", ".jar", (1, "0" * 64))
+
+    def test_wrong_pom_identity(self):
+        with self.assertRaises(fetch.VerificationError):
+            fetch.validate_pom(FakeReader().file("tessera-test", ".pom"), "tessera-cli")
+        with self.assertRaises(fetch.VerificationError):
+            fetch.validate_pom(b'<!DOCTYPE project [<!ENTITY a "bad">]><project/>', "tessera-cli")
+
+    def test_fixed_methods_paths_and_redirect_denied(self):
+        with patch.object(fetch.CentralReader, "_request", return_value=b'{}') as request:
+            reader = fetch.CentralReader("synthetic", "fixture")
+            reader.status()
+            request.assert_called_once_with(f"{fetch.BASE}/status?id={fetch.DEPLOYMENT}", "POST", 1024 * 1024)
+            request.reset_mock()
+            reader.file("tessera-cli", ".pom")
+            request.assert_called_once_with(f"{fetch.BASE}/deployment/{fetch.DEPLOYMENT}/download/" +
+                                            fetch.relative("tessera-cli", ".pom"))
+        with self.assertRaises(fetch.VerificationError):
+            fetch.NoRedirect().redirect_request(None, None, 302, "", {}, "https://untrusted.invalid/")
+
+
+if __name__ == "__main__":
+    unittest.main()
