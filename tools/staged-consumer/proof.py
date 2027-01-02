@@ -161,52 +161,186 @@ def run_binary(executable, args, env, cwd):
                           capture_output=True, timeout=15, check=False)
 
 
-def check_native(project, target, env, evidence):
+MAX_OUTPUT = 1024 * 1024
+RESULT_CASES = {
+    "cli-success": "hello-line", "cli-help": "usage-marker", "cli-invalid": "error-marker",
+    "cli-version": "exact-version-marker", "snapshot-positive": "strict-success-marker",
+    "snapshot-missing": "strict-missing-rejected", "snapshot-changed": "strict-changed-rejected",
+}
+
+
+def stream_receipt(data):
+    require(len(data) <= MAX_OUTPUT, "native proof stream exceeds limit")
+    return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+
+
+def behavior(case, result):
+    return {"case": case, "condition": RESULT_CASES[case], "exit": result.returncode,
+            "stdout": stream_receipt(result.stdout), "stderr": stream_receipt(result.stderr)}
+
+
+def validate_native_receipt(data, target, workflow):
+    require(isinstance(data, dict) and set(data) == {"kind", "candidate", "tree", "version", "deployment_id",
+            "workflow", "target", "executables", "results", "golden_sha256", "golden_unchanged",
+            "missing_golden_created", "failure_artifacts"}, "invalid native execution receipt fields")
+    require(data["kind"] == "tessera-native-execution" and data["candidate"] == HEAD and data["tree"] == TREE and
+            data["version"] == VERSION and data["deployment_id"] == DEPLOYMENT and data["target"] == target and
+            validate_workflow(data["workflow"]) == workflow, "native execution receipt identity mismatch")
+    suffix = ".exe" if target == "mingwX64" else ".kexe"
+    executables = data["executables"]
+    require(isinstance(executables, dict) and set(executables) == {name + suffix for name in PROJECTS} and
+            all(isinstance(h, str) and HEX.fullmatch(h) for h in executables.values()), "native executables receipt missing")
+    require(data["golden_sha256"] == digest(ROOT / "test-consumer/snapshots/red-ok.snap") and
+            data["golden_unchanged"] is True and data["missing_golden_created"] is False,
+            "reviewed golden was not preserved")
+    failures = data["failure_artifacts"]
+    require(isinstance(failures, dict) and set(failures) == {"missing.actual.snap", "red-ok.actual.snap"} and
+            all(isinstance(h, str) and HEX.fullmatch(h) for h in failures.values()), "snapshot failure evidence missing")
+    results = data["results"]
+    require(isinstance(results, list) and len(results) == len(RESULT_CASES), "missing native behavior cases")
+    empty = stream_receipt(b"")
+    for expected, row in zip(RESULT_CASES, results):
+        require(isinstance(row, dict) and set(row) == {"case", "condition", "exit", "stdout", "stderr"} and
+                row["case"] == expected and row["condition"] == RESULT_CASES[expected] and type(row["exit"]) is int,
+                "invalid native behavior case")
+        for stream in (row["stdout"], row["stderr"]):
+            require(isinstance(stream, dict) and set(stream) == {"bytes", "sha256"} and
+                    type(stream["bytes"]) is int and 0 <= stream["bytes"] <= MAX_OUTPUT and
+                    isinstance(stream["sha256"], str) and HEX.fullmatch(stream["sha256"]) and
+                    ((stream["bytes"] == 0) == (stream["sha256"] == empty["sha256"])), "malformed stream digest")
+        if expected in {"cli-success", "snapshot-positive"}:
+            wanted = b"hello:Ada" if expected == "cli-success" else b"TESSERA_TEST_CONSUMER_OK"
+            require(row["exit"] == 0 and row["stdout"] in [stream_receipt(wanted + e) for e in (b"", b"\n", b"\r\n")],
+                    "expected native output line mismatch")
+            if expected == "cli-success":
+                require(row["stderr"] == empty, "unexpected CLI error stream")
+        elif expected in {"cli-help", "cli-version"}:
+            require(row["exit"] == 0 and row["stderr"] == empty and row["stdout"]["bytes"] >= len("Usage:" if expected == "cli-help" else VERSION),
+                    "CLI help/version behavior evidence missing")
+        elif expected == "cli-invalid":
+            require(row["exit"] == 2 and row["stdout"] == empty and row["stderr"]["bytes"] >= len("error:"),
+                    "CLI invalid-option behavior evidence missing")
+        else:
+            require(row["exit"] != 0 and row["stdout"] not in [stream_receipt(b"TESSERA_TEST_CONSUMER_OK" + e) for e in (b"", b"\n", b"\r\n")],
+                    "strict snapshot failure evidence missing")
+
+
+def check_native(project, target, env, evidence, workflow):
     cli, test = (binary(project, name, target) for name in PROJECTS)
     golden = project / "test-consumer" / "snapshots"
     original = digest(golden / "red-ok.snap")
     failures = evidence / "snapshot-failures"
     with tempfile.TemporaryDirectory(dir=evidence) as scratch:
         logs = []
-        for args, predicate in [
-            (["--name", "Ada"], lambda r: r.returncode == 0 and r.stdout.splitlines() == [b"hello:Ada"] and not r.stderr),
-            (["--help"], lambda r: r.returncode == 0 and b"Usage:" in r.stdout and not r.stderr),
-            (["--not-an-option"], lambda r: r.returncode == 2 and b"error:" in r.stderr.lower() and not r.stdout),
-            (["--version"], lambda r: r.returncode == 0 and VERSION.encode() in r.stdout and not r.stderr),
+        for case, args, predicate in [
+            ("cli-success", ["--name", "Ada"], lambda r: r.returncode == 0 and r.stdout.splitlines() == [b"hello:Ada"] and not r.stderr),
+            ("cli-help", ["--help"], lambda r: r.returncode == 0 and b"Usage:" in r.stdout and not r.stderr),
+            ("cli-invalid", ["--not-an-option"], lambda r: r.returncode == 2 and b"error:" in r.stderr.lower() and not r.stdout),
+            ("cli-version", ["--version"], lambda r: r.returncode == 0 and VERSION.encode() in r.stdout and not r.stderr),
         ]:
             result = run_binary(cli, args, env, scratch)
-            logs.append({"args": args, "exit": result.returncode,
-                         "stdout": result.stdout.decode("utf-8", "replace"),
-                         "stderr": result.stderr.decode("utf-8", "replace")})
-            assert predicate(result), f"CLI execution failed: {logs[-1]}"
+            require(predicate(result), "native CLI behavior failed: " + case)
+            logs.append(behavior(case, result))
+        failure_hashes = {}
         for case in ("positive", "missing", "changed"):
             # Even explicit legacy update mode must not turn strict failure into an acceptance.
             result = run_binary(test, [golden, failures, case], {**env, "TESSERA_UPDATE_SNAPSHOTS": "1"}, scratch)
-            logs.append({"case": case, "exit": result.returncode,
-                         "stdout": result.stdout.decode("utf-8", "replace"),
-                         "stderr": result.stderr.decode("utf-8", "replace")})
             if case == "positive":
-                assert result.returncode == 0 and result.stdout.splitlines() == [b"TESSERA_TEST_CONSUMER_OK"]
+                require(result.returncode == 0 and result.stdout.splitlines() == [b"TESSERA_TEST_CONSUMER_OK"],
+                        "strict positive snapshot failed")
             else:
-                assert result.returncode != 0 and b"TESSERA_TEST_CONSUMER_OK" not in result.stdout
-                assert (failures / ("missing.actual.snap" if case == "missing" else "red-ok.actual.snap")).is_file()
-        assert digest(golden / "red-ok.snap") == original
-        assert not (golden / "missing.snap").exists()
-        receipt(evidence / "native-execution.json", {
-            "executables": {p.name: digest(p) for p in (cli, test)}, "results": logs,
-            "golden_sha256": original,
-        })
+                require(result.returncode != 0 and b"TESSERA_TEST_CONSUMER_OK" not in result.stdout,
+                        "strict snapshot failure was accepted")
+                filename = "missing.actual.snap" if case == "missing" else "red-ok.actual.snap"
+                failure = failures / filename
+                require(failure.is_file() and not failure.is_symlink(), "missing strict failure artifact")
+                failure_hashes[filename] = digest(failure)
+            logs.append(behavior("snapshot-" + case, result))
+        require(digest(golden / "red-ok.snap") == original and not (golden / "missing.snap").exists(),
+                "strict snapshot proof changed the reviewed golden")
+        result = {"kind": "tessera-native-execution", "candidate": HEAD, "tree": TREE,
+                  "version": VERSION, "deployment_id": DEPLOYMENT, "workflow": workflow, "target": target,
+                  "executables": {p.name: digest(p) for p in (cli, test)}, "results": logs,
+                  "golden_sha256": original, "golden_unchanged": True, "missing_golden_created": False,
+                  "failure_artifacts": failure_hashes}
+        validate_native_receipt(result, target, workflow)
+        receipt(evidence / "native-execution.json", result)
+
+
+EXPECTED_FAMILIES = {
+    "cli-consumer": {"tessera-cli"},
+    "test-consumer": {"tessera-test", "tessera-snapshot", "tessera-ui", "tessera-terminal", "tessera-core"},
+}
+NATIVE_NAMES = {"linuxX64": "linux_x64", "linuxArm64": "linux_arm64", "macosArm64": "macos_arm64",
+                "macosX64": "macos_x64", "mingwX64": "mingw_x64"}
+HEX = re.compile(r"[0-9a-f]{64}")
+COMPONENT = r"io\.github\.pyrlyn:[a-z0-9-]+:" + re.escape(VERSION)
+ARTIFACT_ROW = re.compile(r"artifact (" + COMPONENT + r") ([A-Za-z0-9][A-Za-z0-9_.-]{0,254}\.klib) sha256=([0-9a-f]{64})")
+VARIANT_ROW = re.compile(r"variant (" + COMPONENT + r") platform=([A-Za-z0-9_.-]{1,100}) target=([A-Za-z0-9_.-]{1,100}) usage=([A-Za-z0-9_.-]{1,100}) attributes_sha256=([0-9a-f]{64})")
+SELECTED_ROW = re.compile(r"selected (" + COMPONENT + r") -> (" + COMPONENT + r")")
+CONFIG_ROW = re.compile(r"configuration=[A-Za-z0-9_-]{1,100} target=([a-z0-9_]+) version=" + re.escape(VERSION))
 
 
 def artifact_map(report):
     artifacts = {}
     for line in report.splitlines():
         if line.startswith("artifact "):
-            fields = line.split()
-            key = " ".join(fields[1:-1])
-            artifacts[key] = fields[-1].removeprefix("sha256=")
-    assert artifacts and all(re.fullmatch(r"[0-9a-f]{64}", v) for v in artifacts.values())
+            match = ARTIFACT_ROW.fullmatch(line)
+            require(match is not None, "malformed resolved KLIB record")
+            component, filename, sha256 = match.groups()
+            require(".." not in filename, "unsafe resolved KLIB filename")
+            key = component + " " + filename
+            require(key not in artifacts, "duplicate resolved KLIB record")
+            artifacts[key] = sha256
+    require(bool(artifacts), "missing resolved KLIB records")
     return artifacts
+
+
+def validate_resolved_report(report, project, target, staged_hashes=None):
+    require(project in EXPECTED_FAMILIES and target in NATIVE_NAMES, "unexpected consumer or native target")
+    require(report.endswith("\n") and len(report) <= 1024 * 1024 and
+            all(c == "\n" or 32 <= ord(c) <= 126 for c in report), "unsafe resolved report bytes")
+    lines = report.splitlines()
+    require(lines and len(set(lines)) == len(lines) and lines == sorted(lines), "duplicate or noncanonical resolved report")
+    expected = EXPECTED_FAMILIES[project]
+    native = NATIVE_NAMES[target]
+
+    def family(component):
+        match = re.fullmatch(COMPONENT, component)
+        require(match is not None, "unexpected external component")
+        artifact = component.split(":")[1]
+        found = [module for module in expected if artifact in {module, f"{module}-{target.lower()}"}]
+        require(len(found) == 1, "unexpected external module family")
+        return found[0], artifact
+
+    configs, selected, native_variants, artifacts = 0, set(), set(), set()
+    for line in lines:
+        if match := CONFIG_ROW.fullmatch(line):
+            require(match.group(1) == native, "wrong resolved configuration target")
+            configs += 1
+        elif match := SELECTED_ROW.fullmatch(line):
+            requested, _ = family(match.group(1))
+            actual, _ = family(match.group(2))
+            require(requested == actual, "external module substitution")
+            selected.add(actual)
+        elif match := VARIANT_ROW.fullmatch(line):
+            owner, _ = family(match.group(1))
+            if match.group(2) == "native":
+                require(match.group(3) == native, "wrong selected native variant")
+                native_variants.add(owner)
+        elif match := ARTIFACT_ROW.fullmatch(line):
+            owner, artifact = family(match.group(1))
+            require(owner not in artifacts, "duplicate native KLIB family")
+            artifacts.add(owner)
+            if staged_hashes is not None:
+                prefix = f"{GROUP_PATH.as_posix()}/{artifact}/{VERSION}/"
+                matches = [value for name, value in staged_hashes.items() if name.startswith(prefix) and name.endswith(".klib")]
+                require(len(matches) == 1 and matches[0] == match.group(3), "KLIB bytes do not match staged component")
+        else:
+            require(False, "malformed resolved report record")
+    require(configs == 1 and selected == expected and native_variants == expected and artifacts == expected,
+            "incomplete external component, native variant or KLIB closure")
+    return artifact_map(report)
 
 
 def negative_resolution(text, mode, stage):
@@ -318,22 +452,12 @@ def verify(args):
     graph_hashes = {}
     for name in PROJECTS:
         report = positive / name / "build" / "proof" / "resolved.txt"
-        text = report.read_text(encoding="utf-8")
-        (evidence / f"{name}-resolved.txt").write_text(text, encoding="utf-8")
-        reports[name] = artifact_map(text)
-        graph_hashes[name] = digest(report)
-    if mode == "staged":
-        staged_hashes = staged_receipt["artifact_sha256"]
-        for items in reports.values():
-            for key, value in items.items():
-                component, _filename = key.split(" ", 1)
-                group, artifact, version = component.split(":")
-                assert group == "io.github.pyrlyn" and version == VERSION
-                prefix = f"{GROUP_PATH.as_posix()}/{artifact}/{VERSION}/"
-                matches = [digest for name, digest in staged_hashes.items()
-                           if name.startswith(prefix) and name.endswith(".klib")]
-                assert len(matches) == 1 and matches[0] == value, "KLIB bytes do not match staged component"
-    check_native(positive, target, positive_env, evidence)
+        text = report.read_bytes().decode("utf-8", errors="strict")
+        (evidence / f"{name}-resolved.txt").write_bytes(text.encode("utf-8"))
+        reports[name] = validate_resolved_report(text, name, target,
+            staged_receipt["artifact_sha256"] if mode == "staged" else None)
+        graph_hashes[name] = digest(evidence / f"{name}-resolved.txt")
+    check_native(positive, target, positive_env, evidence, workflow)
 
     negative = work / "negative-project"
     copy_project(negative)
@@ -353,6 +477,7 @@ def verify(args):
         "stage_manifest_sha256": hashlib.sha256(json.dumps(staged_receipt["artifact_sha256"], sort_keys=True).encode()).hexdigest() if mode == "staged" else staged_receipt["stage_manifest_sha256"],
         "resolved_klib_sha256": reports,
         "resolved_graph_sha256": graph_hashes,
+        "native_execution_sha256": digest(evidence / "native-execution.json"),
         "negative": {"version": MISSING, "exit": code, "verified_missing": True,
                      "searched_locations": searched_locations},
         "same_klib_bytes_as_stage": same_bytes, "same_variant_graph_as_stage": same_graph,

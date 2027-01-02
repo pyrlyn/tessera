@@ -25,7 +25,8 @@ five published native targets plus their root metadata. Other terminal states,
 missing components, redirect, mismatched metadata, missing checksum/signature,
 size limits or unexpected data stop the proof. Each host uses only the endpoint
 specific to the deployment, never the mixed-deployment download endpoint. Files
-are placed in a fresh local Maven repo; Strict UTF-8 POM coordinates (no DTD/entities), duplicate-key-rejecting JSON,
+are placed in a fresh local Maven repo; Canonical NUL-free UTF-8 POM coordinates (including explicit UTF-8 parser,
+no DTD/entities), duplicate-key-rejecting JSON,
 Gradle metadata safe artifact basenames and owners/variant links, manifest SHA-256, file sizes, MD5/SHA-1 sidecars and detached
 PGP signature presence are checked. This proves Central validation and signature
 presence, **not independent cryptographic verification against a trusted public
@@ -54,8 +55,16 @@ receipt binds the current workflow source SHA (distinct from producer tag SHA),
 run ID and run attempt. Artifact names and download selection are attempt-specific;
 a retry of only failed jobs cannot reuse old-attempt receipts. A complete new
 attempt is required if the original attempt fails. Only metadata hashes,
-variant identifiers and synthetic process results are retained as workflow
-artifacts; no unpublished Maven file or signing material is uploaded.
+normalized variant identifiers/attributes and sanitized synthetic process
+receipts (expected case, exit status, stream byte counts and hashes; never raw
+stdout/stderr) are retained as workflow artifacts. The aggregate checks the
+exact regular-file set for each attempt: stage receipt, proof, both resolved
+reports and native execution receipt for four native consumers, and only the
+stage receipt for the metadata-only target. Report and execution receipt hashes
+are bound to the proof, with exact KLIB/component/native variant closure, all
+seven behavior cases, unchanged golden and failure artifact hashes. Malformed,
+duplicate, missing, extra or tampered records fail closed. No unpublished Maven
+file or signing material is uploaded.
 
 Normal producer CI runs the pure offline contract regressions only. The staged
 workflow has not run merely because its source exists. Before publication,

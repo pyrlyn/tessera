@@ -31,6 +31,22 @@ val nativeTargetName = nativeTargets.getValue(hostTarget)
 fun ResolvedVariantResult.attributeValues(): Map<String, String> =
     attributes.keySet().associate { key -> key.name to attributes.getAttribute(key).toString() }.toSortedMap()
 
+fun safeReportValue(value: String?): String = (value ?: "-").also {
+    check(it.matches(Regex("[A-Za-z0-9_.-]{1,100}"))) { "Unsafe resolved variant attribute" }
+}
+
+fun attributeDigest(attributes: Map<String, String>): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    for ((key, value) in attributes.toSortedMap()) {
+        for (part in listOf(key, value)) {
+            val bytes = part.toByteArray(Charsets.UTF_8)
+            digest.update("${bytes.size}:".toByteArray(Charsets.UTF_8))
+            digest.update(bytes)
+        }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
+}
+
 fun ResolvedVariantResult.variantChain(): List<ResolvedVariantResult> =
     generateSequence(this) { it.externalVariant.orElse(null) }.toList()
 
@@ -119,19 +135,24 @@ subprojects {
                         check(id.module == module || id.module == "$module-${hostTarget.lowercase()}") {
                             "Wrong module in variant chain: $id"
                         }
-                        report += "variant ${id.displayName} [${variant.displayName}] ${variant.attributeValues()}"
+                        val attrs = variant.attributeValues()
+                        report += "variant ${id.group}:${id.module}:${id.version} " +
+                            "platform=${safeReportValue(attrs["org.jetbrains.kotlin.platform.type"])} " +
+                            "target=${safeReportValue(attrs["org.jetbrains.kotlin.native.target"])} " +
+                            "usage=${safeReportValue(attrs["org.gradle.usage"])} attributes_sha256=${attributeDigest(attrs)}"
                     }
                     check(chain.any { variant ->
                         val attrs = variant.attributeValues()
                         attrs["org.jetbrains.kotlin.platform.type"] == "native" &&
                             attrs["org.jetbrains.kotlin.native.target"] == nativeTargetName
                     }) { "Not the requested Kotlin/Native target: ${edge.requested} -> ${edge.resolvedVariant.displayName}" }
-                    report += "selected ${request.displayName} -> ${selected.displayName}"
+                    report += "selected ${request.group}:${request.module}:${request.version} -> ${selected.group}:${selected.module}:${selected.version}"
                 }
             }
             check(family == expectedModules) { "Wrong external module closure: $family; expected $expectedModules" }
 
             val artifactFamilies = mutableSetOf<String>()
+            val artifactRows = mutableSetOf<String>()
             config.incoming.artifacts.artifacts.forEach { artifact ->
                 val id = artifact.id.componentIdentifier as? ModuleComponentIdentifier
                 if (id?.group == artifactGroup) {
@@ -143,8 +164,13 @@ subprojects {
                     check(file.isFile && file.extension == "klib") {
                         "Expected a downloaded native KLIB, not a source/project artifact: $file"
                     }
-                    artifactFamilies += module
-                    report += "artifact ${id.displayName} ${file.name} sha256=${file.sha256()}"
+                    check(file.name.matches(Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,254}")) && ".." !in file.name) {
+                        "Unsafe resolved artifact basename"
+                    }
+                    check(artifactFamilies.add(module)) { "Duplicate native KLIB family" }
+                    val row = "artifact ${id.group}:${id.module}:${id.version} ${file.name} sha256=${file.sha256()}"
+                    check(artifactRows.add(row)) { "Duplicate native KLIB record" }
+                    report += row
                 }
             }
             check(artifactFamilies == expectedModules) {
@@ -154,7 +180,6 @@ subprojects {
             output.parentFile.mkdirs()
             output.writeText(report.distinct().sorted().joinToString("\n", postfix = "\n"))
             logger.lifecycle("EXTERNAL_TESSERA_OK $directModule $artifactVersion $nativeTargetName")
-            logger.lifecycle(output.readText())
         }
     }
 }

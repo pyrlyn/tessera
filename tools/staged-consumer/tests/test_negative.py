@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from identity import VerificationError
-from proof import MISSING, negative_resolution
+from proof import MISSING, VERSION, GROUP_PATH, artifact_map, negative_resolution, validate_resolved_report
 
 
 def missing_lines(base):
@@ -22,6 +22,30 @@ class NegativeTests(unittest.TestCase):
             result = negative_resolution(text, "staged", stage)
             self.assertEqual(set(result), {"tessera-cli", "tessera-test"})
             self.assertTrue(all(v[0].startswith("staged-file:io/github/pyrlyn/") for v in result.values()))
+
+    def test_duplicate_artifact_record_is_rejected(self):
+        row = "artifact io.github.pyrlyn:tessera-cli-linuxx64:0.1.0-rc.4 tessera-cli.klib sha256="
+        with self.assertRaises((VerificationError, AssertionError)):
+            artifact_map(row + "a" * 64 + "\n" + row + "b" * 64 + "\n")
+
+    def test_resolved_report_exact_map_and_no_control_records(self):
+        component = f"io.github.pyrlyn:tessera-cli-linuxx64:{VERSION}"
+        root = f"io.github.pyrlyn:tessera-cli:{VERSION}"
+        stage = {f"{GROUP_PATH.as_posix()}/tessera-cli-linuxx64/{VERSION}/tessera-cli-linuxx64-{VERSION}.klib": "b" * 64}
+        config = f"configuration=fixture target=linux_x64 version={VERSION}"
+        selected = f"selected {root} -> {root}"
+        variant = f"variant {component} platform=native target=linux_x64 usage=kotlin-api attributes_sha256=" + "a" * 64
+        artifact = f"artifact {component} tessera-cli.klib sha256=" + "b" * 64
+        rows = [config, selected, variant, artifact]
+        report = "\n".join(sorted(rows)) + "\n"
+        self.assertEqual(len(validate_resolved_report(report, "cli-consumer", "linuxX64", stage)), 1)
+        for changed in (rows + [artifact], [config, selected, artifact],
+                        [config, selected, variant.replace("target=linux_x64", "target=linux_arm64"), artifact],
+                        [config, selected, variant, artifact.replace("tessera-cli.klib", "tessera-\x1bcli.klib")],
+                        [config, selected, variant, artifact + " extra"],
+                        [config, selected, variant, artifact.replace("b" * 64, "c" * 64)]):
+            with self.subTest(rows=changed), self.assertRaises(VerificationError):
+                validate_resolved_report("\n".join(sorted(changed)) + "\n", "cli-consumer", "linuxX64", stage)
 
     def test_central_exact_locations(self):
         result = negative_resolution(missing_lines("https://repo.maven.apache.org/maven2"), "central", None)

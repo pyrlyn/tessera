@@ -87,12 +87,18 @@ class CentralReader:
 
 def validate_pom(data, artifact):
     text = data.decode("utf-8-sig", errors="strict")
+    # UTF-16 without a BOM can consist entirely of ASCII and NUL bytes, so a
+    # strict UTF-8 decoder alone accepts it. XML forbids U+0000; reject it
+    # before lexical checks and force the parser to consume canonical UTF-8.
+    canonical = text.encode("utf-8")
+    require("\x00" not in text and canonical == data.removeprefix(b"\xef\xbb\xbf"),
+            "POM is not canonical UTF-8 XML")
     declaration = re.match(r"\s*<\?xml[^?]*\?>", text, re.IGNORECASE)
     if declaration:
         encoding = re.search(r"encoding\s*=\s*['\"]([^'\"]+)['\"]", declaration.group(), re.IGNORECASE)
         require(not encoding or encoding.group(1).lower() == "utf-8", "POM encoding is not UTF-8")
     require("<!DOCTYPE" not in text.upper() and "<!ENTITY" not in text.upper(), "unexpected XML declaration")
-    root = ET.fromstring(text)
+    root = ET.fromstring(canonical, parser=ET.XMLParser(encoding="utf-8"))
     ns = {"m": "http://maven.apache.org/POM/4.0.0"}
     require(root.findtext("m:groupId", namespaces=ns) == GROUP and
             root.findtext("m:artifactId", namespaces=ns) == artifact and

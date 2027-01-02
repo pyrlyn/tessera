@@ -142,6 +142,23 @@ class StageTests(unittest.TestCase):
             with self.assertRaises(fetch.VerificationError):
                 fetch.CentralReader("synthetic", "fixture").status()
 
+    def test_bomless_utf16_dtd_entity_rejected(self):
+        xml = ('<?xml version="1.0"?><!DOCTYPE project [<!ENTITY g "io.github.pyrlyn">]>'
+               '<project xmlns="http://maven.apache.org/POM/4.0.0"><groupId>&g;</groupId>'
+               '<artifactId>tessera-cli</artifactId><version>0.1.0-rc.4</version></project>')
+        for encoding in ("utf-16-le", "utf-16-be"):
+            with self.subTest(encoding=encoding), self.assertRaises((fetch.VerificationError, UnicodeError)):
+                fetch.validate_pom(xml.encode(encoding), "tessera-cli")
+
+    def test_canonical_utf8_with_optional_utf8_bom(self):
+        valid = FakeReader().file("tessera-cli", ".pom")
+        fetch.validate_pom(valid, "tessera-cli")
+        fetch.validate_pom(b"\xef\xbb\xbf" + valid, "tessera-cli")
+        for invalid in (b'<?xml version="1.0" encoding="UTF-16"?>' + valid,
+                        valid.replace(b"<groupId>", b"<groupId>\x00")):
+            with self.assertRaises(fetch.VerificationError):
+                fetch.validate_pom(invalid, "tessera-cli")
+
     def test_wrong_pom_identity(self):
         with self.assertRaises(fetch.VerificationError):
             fetch.validate_pom(FakeReader().file("tessera-test", ".pom"), "tessera-cli")
