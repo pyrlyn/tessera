@@ -58,6 +58,10 @@ workflows: "verify-staged-central": {
 				"runs-on":         host.runner
 				"timeout-minutes": 60
 				steps: [_stageCheckout, _stageTagCheck, _stageJava, {
+					name: "Verify pinned public Maven signing key before credentials"
+					shell: "bash"
+					run: "\(host.python) -B tools/staged-consumer/shared_verifier.py prepare\n\(host.python) -B tools/staged-consumer/signatures.py check-key"
+				}, {
 					name:  "Download only the exact validated deployment"
 					shell: "bash"
 					env:   _stageCredentials
@@ -66,7 +70,7 @@ workflows: "verify-staged-central": {
 						\(host.python) -B tools/staged-consumer/fetch.py --stage "$RUNNER_TEMP/tessera-stage" --receipt "$RUNNER_TEMP/stage-receipt.json"
 						"""
 				}, {
-					name:  "Run independent native Maven consumers without credentials"
+					name:  "Verify pinned detached signatures and run native Maven consumers without credentials"
 					shell: "bash"
 					run: """
 						set -euo pipefail
@@ -81,6 +85,7 @@ workflows: "verify-staged-central": {
 						name: "tessera-stage-${{ github.run_id }}-${{ github.run_attempt }}-\(host.id)"
 						path: """
 							${{ runner.temp }}/tessera-consumer-proof/stage-receipt.json
+							${{ runner.temp }}/tessera-consumer-proof/signature-receipt.json
 							${{ runner.temp }}/tessera-consumer-proof/proof.json
 							${{ runner.temp }}/tessera-consumer-proof/cli-consumer-resolved.txt
 							${{ runner.temp }}/tessera-consumer-proof/test-consumer-resolved.txt
@@ -97,6 +102,10 @@ workflows: "verify-staged-central": {
 			"runs-on":         "ubuntu-24.04"
 			"timeout-minutes": 30
 			steps: [_stageCheckout, _stageTagCheck, {
+				name: "Verify pinned public Maven signing key before credentials"
+				shell: "bash"
+				run: "python3 -B tools/staged-consumer/shared_verifier.py prepare\npython3 -B tools/staged-consumer/signatures.py check-key"
+			}, {
 				name:  "Validate Linux ARM64 package bytes only (not native execution)"
 				shell: "bash"
 				env:   _stageCredentials
@@ -105,11 +114,22 @@ workflows: "verify-staged-central": {
 					python3 -B tools/staged-consumer/fetch.py --metadata-only-linuxarm64 --stage "$RUNNER_TEMP/tessera-stage" --receipt "$RUNNER_TEMP/stage-receipt.json"
 					"""
 			}, {
-				name: "Upload digest receipt only"
+				name: "Verify every Linux ARM64 detached signature without credentials"
+				shell: "bash"
+				run: """
+					set -euo pipefail
+					test -z "${TESSERA_CENTRAL_USERNAME:-}${TESSERA_CENTRAL_PASSWORD:-}"
+					python3 -B tools/staged-consumer/signatures.py verify-metadata-only --stage "$RUNNER_TEMP/tessera-stage" --stage-receipt "$RUNNER_TEMP/stage-receipt.json" --signature-receipt "$RUNNER_TEMP/signature-receipt.json"
+					"""
+			}, {
+				name: "Upload digest and signature receipts only"
 				uses: shared.#Actions.uploadArtifact.ref
 				with: {
 					name:                "tessera-stage-${{ github.run_id }}-${{ github.run_attempt }}-linux-arm64-metadata"
-					path:                "${{ runner.temp }}/stage-receipt.json"
+					path: """
+						${{ runner.temp }}/stage-receipt.json
+						${{ runner.temp }}/signature-receipt.json
+						"""
 					"if-no-files-found": "error"
 					"retention-days":    7
 				}
@@ -128,6 +148,7 @@ workflows: "verify-staged-central": {
 				shell: "bash"
 				run: """
 					set -euo pipefail
+					python3 -B tools/staged-consumer/shared_verifier.py prepare
 					python3 -B tools/staged-consumer/aggregate.py "$RUNNER_TEMP/receipts"
 					"""
 			}]

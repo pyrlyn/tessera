@@ -9,6 +9,7 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import aggregate
 import fetch
+import signatures
 from proof import MISSING, EXPECTED_FAMILIES, NATIVE_NAMES, PROJECTS, VERSION, behavior, digest, validate_resolved_report, ROOT
 from types import SimpleNamespace
 
@@ -34,6 +35,13 @@ class AggregateTests(unittest.TestCase):
                      "version": fetch.VERSION, "target": target, "expected_purls": sorted(fetch.PURLS), "workflow": WORKFLOW,
                      "artifact_sha256": root}
             (path / "stage-receipt.json").write_text(json.dumps(stage))
+            # Synthetic receipt shape only; not a cryptographic verification.
+            signed = {name: {"payload_sha256": root[name], "signature_sha256": root[name + ".asc"],
+                             "signer_fingerprint": signatures.FINGERPRINT, "primary_fingerprint": signatures.FINGERPRINT,
+                             "hash_algorithm": "8", "signature_class": "00", "created": signatures.KEY_CREATED, "expires": 0}
+                      for name in signatures.signature_pairs(root, target)}
+            sig_file = path / "signature-receipt.json"
+            sig_file.write_text(json.dumps(signatures.signature_receipt(stage, WORKFLOW, signed)))
             if target in aggregate.RUNTIME:
                 reports, graphs = {}, {}
                 native_target = aggregate.RUNTIME[target]
@@ -74,6 +82,8 @@ class AggregateTests(unittest.TestCase):
                          "tree": fetch.TREE, "version": fetch.VERSION, "deployment_id": fetch.DEPLOYMENT,
                          "target": aggregate.RUNTIME[target], "status": "passed", "workflow": WORKFLOW,
                          "same_klib_bytes_as_stage": True, "resolved_graph_sha256": graphs, "resolved_klib_sha256": reports,
+                         "signature_receipt_sha256": digest(sig_file),
+                         "signature_key_fingerprint": signatures.FINGERPRINT, "signature_key_sha256": signatures.KEY_SHA256,
                          "native_execution_sha256": digest(native_file), "negative": {"verified_missing": True, "version": MISSING, "exit": 1,
                              "searched_locations": {m: [f"staged-file:io/github/pyrlyn/{m}/{MISSING}/{m}-{MISSING}.pom"] for m in ("tessera-cli", "tessera-test")}},
                          "stage_manifest_sha256": hashlib.sha256(json.dumps(root, sort_keys=True).encode()).hexdigest()}
@@ -86,6 +96,46 @@ class AggregateTests(unittest.TestCase):
             result = aggregate.aggregate(directory, WORKFLOW)
             self.assertEqual(result["status"], "four-native-consumers-and-five-target-metadata")
             self.assertFalse(result["targets"]["linuxarm64"]["native_consumer"])
+
+    def test_signature_receipt_missing_wrong_or_tampered_rejected(self):
+        for change in ("missing", "wrong-signer", "wrong-primary", "payload", "asc", "extra", "attempt", "verifier-commit", "verifier-tree", "proof-hash"):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as tmp:
+                directory = pathlib.Path(tmp)
+                self.fixture(directory)
+                folder = self.artifact_path(directory, "linuxx64")
+                sig_file = folder / "signature-receipt.json"
+                if change == "missing":
+                    sig_file.unlink()
+                elif change == "proof-hash":
+                    proof = folder / "proof.json"
+                    data = json.loads(proof.read_text()); data["signature_receipt_sha256"] = "0" * 64
+                    proof.write_text(json.dumps(data))
+                else:
+                    data = json.loads(sig_file.read_text())
+                    key = next(iter(data["signatures"]))
+                    if change == "wrong-signer":
+                        data["signatures"][key]["signer_fingerprint"] = "0" * 40
+                    elif change == "wrong-primary":
+                        data["signatures"][key]["primary_fingerprint"] = "0" * 40
+                    elif change == "payload":
+                        data["signatures"][key]["payload_sha256"] = "0" * 64
+                    elif change == "asc":
+                        data["signatures"][key]["signature_sha256"] = "0" * 64
+                    elif change == "extra":
+                        data["signatures"]["extra"] = data["signatures"][key]
+                    elif change == "verifier-commit":
+                        data["verifier_commit"] = "0" * 40
+                    elif change == "verifier-tree":
+                        data["verifier_tree"] = "0" * 40
+                    else:
+                        data["workflow"]["run_attempt"] = "1"
+                    sig_file.write_text(json.dumps(data))
+                    # Even a self-consistent proof hash cannot make false signature claims pass.
+                    proof = folder / "proof.json"
+                    value = json.loads(proof.read_text()); value["signature_receipt_sha256"] = digest(sig_file)
+                    proof.write_text(json.dumps(value))
+                with self.assertRaises(fetch.VerificationError):
+                    aggregate.aggregate(directory, WORKFLOW)
 
     def test_stale_attempt_receipt_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:

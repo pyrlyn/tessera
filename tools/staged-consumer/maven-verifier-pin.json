@@ -1,0 +1,11 @@
+{
+  "repository": "https://github.com/pyrlyn/ci.git",
+  "commit": "3e09eece21d6310f8b5f5e4806716cd47fa08799",
+  "tree": "5293f9b9350f6c5871caa9d3a4b4a128e395f7b4",
+  "files": {
+    "__init__.py": "0f394155102ca5d43415a28256ac4031aa53845c7d6bd599cb94fd678ef08c96",
+    "pinned_gpg.py": "225f410529a06dab7b76fe95b51884911c1a2c92ca36dca83d928f99a7bd3b89",
+    "maven-signing-key.asc": "0b2ff05c922ffbddabf96522098f43731827383ac88370f42edeb1877127766b",
+    "gpg_roundtrip.py": "e28b8f32861753b78078c072689d24a3f30be70a02be9a1a3ed52ed5482f3141"
+  }
+}

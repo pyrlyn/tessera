@@ -28,11 +28,41 @@ specific to the deployment, never the mixed-deployment download endpoint. Files
 are placed in a fresh local Maven repo; Canonical NUL-free UTF-8 POM coordinates (including explicit UTF-8 parser,
 no DTD/entities), duplicate-key-rejecting JSON,
 Gradle metadata safe artifact basenames and owners/variant links, manifest SHA-256, file sizes, MD5/SHA-1 sidecars and detached
-PGP signature presence are checked. This proves Central validation and signature
-presence, **not independent cryptographic verification against a trusted public
-signing key**. That would require a separately verified public fingerprint/key.
+PGP signature presence are checked. Download/validation alone is not
+cryptographic signature verification.
 
-The subsequent step has no Central credentials. It copies the reviewed
+The owner explicitly confirmed the intended Maven signing primary fingerprint
+`B461C53B2733E2F53EC8880852A03103496D3264` on 2027-01-02.
+The pinned [shared public key snapshot](https://github.com/pyrlyn/ci/blob/3e09eece21d6310f8b5f5e4806716cd47fa08799/scripts/maven_verifier/maven-signing-key.asc)
+comes from the owner's official [GitHub public key endpoint](https://github.com/listepo.gpg).
+Its exact SHA-256 is
+`0b2ff05c922ffbddabf96522098f43731827383ac88370f42edeb1877127766b`.
+The [reviewed shared verifier pin](../tools/staged-consumer/maven-verifier-pin.json)
+binds the merged `pyrlyn/ci` commit, tree and all four imported files. Each job
+fetches those exact immutable Git objects before credentials, checks all file
+digests and rejects extra, missing or changed files. No shared crypto source or
+public key is copied into Tessera. Ordinary Linux CI runs the pinned shared
+disposable-signature roundtrip as well as product-level contract tests.
+
+This is public key material only. Every host first validates the exact bytes,
+one nonrevoked/unexpired Ed25519 primary signing key, no unapproved subkey or
+secret packet, and availability of GnuPG in an isolated temporary home before
+Central credentials are supplied. The verification step uses no ambient keyring,
+configuration, keyserver, automatic key retrieval/import or Central credentials.
+It requires one valid detached binary-document signature per payload
+(POM, Gradle module metadata, JAR/KLIB and declared source artifacts), using
+the exact confirmed primary as signer with SHA-256/384/512, valid signature
+timestamps and no bad, expired, revoked, missing, extra or unexpected signature
+status. Payload and ASC hashes are checked against the exact staged manifest
+before/after verification; GnuPG verifies bounded private snapshots of the exact
+payload and signature bytes. Later-use checks are not an atomic interlock.
+Malformed, missing or orphan signatures fail closed.
+The snapshot cannot discover a later revocation or key rotation not present in
+it; such a change requires separately reviewed key evidence. Do not substitute
+a GitHub web-flow signing key or an unconfirmed key.
+
+The subsequent step has no Central credentials. It performs this cryptographic
+verification itself before any Gradle work, then copies the reviewed
 standalone Gradle consumer fixture and existing pinned wrapper into fresh
 independent Gradle/Konan homes. Pyrlyn coordinates resolve exclusively from the
 local staged repository, with Central only for other groups. Both CLI and test
@@ -62,19 +92,34 @@ exact regular-file set for each attempt: stage receipt, proof, both resolved
 reports and native execution receipt for four native consumers, and only the
 stage receipt for the metadata-only target. Report and execution receipt hashes
 are bound to the proof, with exact KLIB/component/native variant closure, all
-seven behavior cases, unchanged golden and failure artifact hashes. Malformed,
+seven behavior cases, unchanged golden and failure artifact hashes. Each target
+also supplies the complete signature receipt bound to the exact stage manifest,
+payload+ASC SHA-256, pinned key fingerprint/digest, shared verifier commit/tree, version, producer tag
+commit/tree and current workflow source/run/attempt; the native proof binds its
+receipt hash and the aggregate checks every pair and target. Linux ARM64
+metadata-only still verifies every signature without claiming native execution.
+Malformed,
 duplicate, missing, extra or tampered records fail closed. No unpublished Maven
 file or signing material is uploaded.
 
-Normal producer CI runs the pure offline contract regressions only. The staged
+Normal producer CI runs offline contract regressions, including actual pinned
+public-key inspection, and a real isolated GnuPG roundtrip with disposable
+synthetic Ed25519 keys (valid signature, wrong signer, changed payload and
+multiple armor rejection). That test does not sign or verify actual staged
+Maven artifacts and uses no production signing material. The staged
 workflow has not run merely because its source exists. Before publication,
-review real receipts, actual Central validation, the signer and accepted target
-scope. After independently authorized publication, the same source fixture can
+review real receipts, actual Central validation, the cryptographically verified
+pinned signer and accepted target scope. Upload success, a signed download
+receipt, or this source change alone is not publication authorization. After independently authorized publication, the same source fixture can
 verify Central-only resolution against a previous same-target staged proof:
 
 ```sh
+export RUNNER_TEMP="$(mktemp -d)"
+python3 -B tools/staged-consumer/shared_verifier.py prepare
 python3 -B tools/staged-consumer/proof.py verify central \
   --staged-proof /path/to/proof.json \
+  --staged-download-receipt /path/to/stage-receipt.json \
+  --staged-signature-receipt /path/to/signature-receipt.json \
   --work /path/to/new-work --evidence /path/to/new-evidence
 ```
 
