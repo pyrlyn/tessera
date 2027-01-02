@@ -123,15 +123,21 @@ def copy_project(dest):
 
 
 def stage_manifest(repo):
-    group = repo / GROUP_PATH
-    if not group.is_dir():
-        raise ValueError("missing staged Maven group")
+    group = repo
+    if not group.is_dir() or group.is_symlink():
+        raise ValueError("invalid staged Maven root")
+    for component in GROUP_PATH.parts:
+        group = group / component
+        if not group.is_dir() or group.is_symlink():
+            raise ValueError("missing or invalid staged Maven group")
     items = {}
     for path in sorted(group.rglob("*")):
         if path.is_symlink():
             raise ValueError(f"staged artifact is a symlink: {path}")
         if path.is_file():
             items[path.relative_to(repo).as_posix()] = digest(path)
+        elif not path.is_dir():
+            raise ValueError("unexpected staged filesystem entry")
     for name in MODULES:
         base = group / name / VERSION
         for extension in ("module", "pom"):
@@ -401,8 +407,11 @@ def proof_source_sha():
     return sha
 
 def verify(args):
+    from signatures import FINGERPRINT, KEY_SHA256, validate_signature_receipt, verify_stage
     mode, target = args.mode, host_target()
     evidence, work = args.evidence.resolve(), args.work.resolve()
+    if args.stage and args.stage.is_symlink():
+        raise ValueError("staged Maven root must not be a symlink")
     stage = args.stage.resolve() if args.stage else None
     separate(ROOT, evidence, work, *([stage] if stage else []))
     for path in (evidence, work):
@@ -410,8 +419,8 @@ def verify(args):
     props = [f"-PproofMode={mode}", f"-PproofTarget={target}"]
     staged_receipt = None
     if mode == "staged":
-        if not stage or not args.stage_receipt or args.staged_proof:
-            raise ValueError("staged needs --stage and --stage-receipt, not --staged-proof")
+        if not stage or not args.stage_receipt or args.staged_proof or args.staged_download_receipt or args.staged_signature_receipt:
+            raise ValueError("staged needs --stage and --stage-receipt only")
         staged_receipt = strict_json(args.stage_receipt.read_bytes())
         workflow = current_workflow()
         require(validate_workflow(staged_receipt.get("workflow")) == workflow, "stage receipt is from a different workflow run/attempt/source")
@@ -422,10 +431,16 @@ def verify(args):
         assert staged_receipt["version"] == VERSION
         assert staged_receipt["target"] == target.lower()
         assert staged_receipt["artifact_sha256"] == stage_manifest(stage)
+        # The credential-free proof performs actual cryptographic verification
+        # itself, before any Gradle project is copied/resolved or executed.
+        signature_data = verify_stage(stage, staged_receipt, workflow)
+        signature_file = evidence / "signature-receipt.json"
+        receipt(signature_file, signature_data)
+        signature_hash = digest(signature_file)
         props += [f"-PstageRepository={stage}"]
     else:
-        if stage or args.stage_receipt or not args.staged_proof:
-            raise ValueError("central needs prior same-target --staged-proof and no staging repository")
+        if stage or args.stage_receipt or not all((args.staged_proof, args.staged_download_receipt, args.staged_signature_receipt)):
+            raise ValueError("central needs prior same-target staged proof, download and signature receipts; no staging repository")
         staged_receipt = strict_json(args.staged_proof.read_bytes())
         workflow = validate_workflow(staged_receipt.get("workflow"))
         require(proof_source_sha() == workflow["source_sha"], "Central-only proof must use the exact reviewed staged-consumer source SHA")
@@ -434,6 +449,16 @@ def verify(args):
         assert staged_receipt["candidate"] == HEAD and staged_receipt["tree"] == TREE
         assert staged_receipt["version"] == VERSION and staged_receipt["target"] == target
         assert staged_receipt["deployment_id"] == DEPLOYMENT
+        download_receipt = strict_json(args.staged_download_receipt.read_bytes())
+        signature_data = strict_json(args.staged_signature_receipt.read_bytes())
+        validate_signature_receipt(signature_data, download_receipt, workflow)
+        signature_hash = digest(args.staged_signature_receipt)
+        require(download_receipt["target"] == target.lower() and
+                staged_receipt.get("signature_receipt_sha256") == signature_hash and
+                staged_receipt.get("signature_key_fingerprint") == FINGERPRINT and
+                staged_receipt.get("signature_key_sha256") == KEY_SHA256 and
+                signature_data["stage_manifest_sha256"] == staged_receipt.get("stage_manifest_sha256"),
+                "Central-only proof requires prior pinned-signer staged evidence")
 
     # Independent Gradle dependency caches and project state for the positive and negative.
     positive = work / "positive-project"
@@ -470,11 +495,16 @@ def verify(args):
     searched_locations = negative_resolution(text, mode, stage)
     same_bytes = mode == "staged" or reports == staged_receipt["resolved_klib_sha256"]
     same_graph = mode == "staged" or graph_hashes == staged_receipt["resolved_graph_sha256"]
+    if mode == "staged":
+        require(staged_receipt["artifact_sha256"] == stage_manifest(stage),
+                "signed stage bytes changed during external consumer proof")
     data = {
         "kind": "tessera-maven-consumer-proof", "candidate": HEAD, "tree": TREE,
         "version": VERSION, "gradle": GRADLE_VERSION, "kotlin": KOTLIN_VERSION,
         "mode": mode, "target": target, "deployment_id": DEPLOYMENT, "workflow": workflow,
         "stage_manifest_sha256": hashlib.sha256(json.dumps(staged_receipt["artifact_sha256"], sort_keys=True).encode()).hexdigest() if mode == "staged" else staged_receipt["stage_manifest_sha256"],
+        "signature_receipt_sha256": signature_hash,
+        "signature_key_fingerprint": FINGERPRINT, "signature_key_sha256": KEY_SHA256,
         "resolved_klib_sha256": reports,
         "resolved_graph_sha256": graph_hashes,
         "native_execution_sha256": digest(evidence / "native-execution.json"),
@@ -497,6 +527,8 @@ def main():
     verify_cmd.add_argument("--stage", type=pathlib.Path)
     verify_cmd.add_argument("--stage-receipt", type=pathlib.Path)
     verify_cmd.add_argument("--staged-proof", type=pathlib.Path)
+    verify_cmd.add_argument("--staged-download-receipt", type=pathlib.Path)
+    verify_cmd.add_argument("--staged-signature-receipt", type=pathlib.Path)
     verify_cmd.add_argument("--work", type=pathlib.Path, required=True, help="new empty isolated work/cache directory")
     verify_cmd.add_argument("--evidence", type=pathlib.Path, required=True, help="new empty evidence directory")
     verify(parser.parse_args())

@@ -8,6 +8,7 @@ import re
 from fetch import DEPLOYMENT, GROUP_PATH, HEAD, MODULES, PURLS, TARGETS, TREE, VERSION, relative
 from identity import current_workflow, require, strict_json, validate_workflow
 from proof import MISSING, PROJECTS, digest, validate_native_receipt, validate_resolved_report
+from signatures import FINGERPRINT, KEY_SHA256, validate_signature_receipt
 
 ARTIFACT_NAMES = {"linuxx64": "linux-x64", "macosarm64": "macos-arm64", "macosx64": "macos-x64",
                   "mingwx64": "windows-x64", "linuxarm64": "linux-arm64-metadata"}
@@ -57,12 +58,15 @@ def aggregate(directory, workflow):
         require(root_paths and (roots is None or roots == root_paths), "shared root staged artifacts differ")
         roots = root_paths
         paired = file.parent / "proof.json"
-        expected_files = {"stage-receipt.json"}
+        expected_files = {"stage-receipt.json", "signature-receipt.json"}
         if target in RUNTIME:
             expected_files |= {"proof.json", "native-execution.json", *(f"{name}-resolved.txt" for name in PROJECTS)}
         actual_files = list(folder.iterdir())
         require({p.name for p in actual_files} == expected_files and all(p.is_file() and not p.is_symlink() and
                 p.stat().st_size <= 4 * 1024 * 1024 for p in actual_files), "missing, extra or invalid proof artifact files")
+        signature_file = folder / "signature-receipt.json"
+        signature_data = strict_json(signature_file.read_bytes())
+        validate_signature_receipt(signature_data, data, workflow)
         if target in RUNTIME:
             require(paired.is_file() and not paired.is_symlink(), "native consumer proof missing")
             proof = strict_json(paired.read_bytes())
@@ -71,6 +75,8 @@ def aggregate(directory, workflow):
                     proof.get("version") == VERSION and proof.get("deployment_id") == DEPLOYMENT and
                     proof.get("target") == RUNTIME[target] and proof.get("status") == "passed" and
                     validate_workflow(proof.get("workflow")) == workflow and
+                    proof.get("signature_receipt_sha256") == digest(signature_file) and
+                    proof.get("signature_key_fingerprint") == FINGERPRINT and proof.get("signature_key_sha256") == KEY_SHA256 and
                     proof.get("same_klib_bytes_as_stage") is True and proof.get("negative", {}).get("verified_missing") is True and
                     proof.get("stage_manifest_sha256") == hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest(),
                     "native proof identity or result mismatch")
@@ -99,12 +105,15 @@ def aggregate(directory, workflow):
                         "invalid negative lookup receipt")
         else:
             require(not paired.exists(), "metadata-only Linux ARM64 must not claim native consumer proof")
-        receipts[target] = {"file_count": len(manifest), "native_consumer": target in RUNTIME}
+        receipts[target] = {"file_count": len(manifest), "native_consumer": target in RUNTIME,
+                            "verified_signatures": len(signature_data["signatures"]),
+                            "signature_receipt_sha256": digest(signature_file)}
     require(set(receipts) == set(TARGETS), "missing target receipt")
     return {"deployment_id": DEPLOYMENT, "candidate": HEAD, "tree": TREE, "version": VERSION,
             "status": "four-native-consumers-and-five-target-metadata", "workflow": workflow,
             "targets": receipts, "linuxarm64_runtime": "not run: Linux ARM64 is not a supported Kotlin/Native compiler host",
-            "publication": "not authorized by this proof", "trusted_public_key_verification": "not performed"}
+            "publication": "not authorized by this proof", "trusted_public_key_verification": "verified pinned signer",
+            "signing_key_fingerprint": FINGERPRINT, "signing_key_sha256": KEY_SHA256}
 
 
 if __name__ == "__main__":

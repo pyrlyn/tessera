@@ -1,0 +1,2 @@
+# Preserve the independently pinned public-key bytes on every checkout.
+tools/staged-consumer/maven-signing-key.asc -text

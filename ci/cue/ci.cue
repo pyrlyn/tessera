@@ -54,7 +54,7 @@ workflows: ci: {
 			}, {
 
 				name: "Offline staged-consumer verification contract tests"
-				run:  "python3 -B -m unittest discover -s tools/staged-consumer/tests -v"
+				run:  "python3 -B -m unittest discover -s tools/staged-consumer/tests -v\npython3 -B tools/staged-consumer/tests/gpg_roundtrip.py"
 			}, {
 				name: "Run the host terminal harness tests"
 				run: """
