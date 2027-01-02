@@ -50,6 +50,8 @@ jobs:
       - name: Compile common metadata and run linuxX64 tests
         run: |
           ./gradlew --no-daemon :tessera-core:compileCommonMainKotlinMetadata :tessera-terminal:compileCommonMainKotlinMetadata :tessera-ui:compileCommonMainKotlinMetadata :tessera-widgets:compileCommonMainKotlinMetadata :tessera-snapshot:compileCommonMainKotlinMetadata :tessera-cli:compileCommonMainKotlinMetadata :tessera-test:compileCommonMainKotlinMetadata :tessera-core:linuxX64Test :tessera-terminal:linuxX64Test :tessera-ui:linuxX64Test :tessera-widgets:linuxX64Test :tessera-snapshot:linuxX64Test :tessera-cli:linuxX64Test :tessera-test:linuxX64Test :examples:hello:linuxX64Test :examples:uikit:linuxX64Test :examples:test-harness:linkDebugExecutableLinuxX64 :examples:hello:linkDebugExecutableLinuxX64
+      - name: Offline staged-consumer verification contract tests
+        run: python3 -B -m unittest discover -s tools/staged-consumer/tests -v
       - name: Run the host terminal harness tests
         run: |-
           python3 -B -m unittest discover -s tessera-test/host/tests -v

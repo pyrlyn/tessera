@@ -53,6 +53,9 @@ workflows: ci: {
 					"""
 			}, {
 
+				name: "Offline staged-consumer verification contract tests"
+				run:  "python3 -B -m unittest discover -s tools/staged-consumer/tests -v"
+			}, {
 				name: "Run the host terminal harness tests"
 				run: """
 					python3 -B -m unittest discover -s tessera-test/host/tests -v
